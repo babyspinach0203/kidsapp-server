@@ -1,0 +1,125 @@
+{
+  "version": "2026-12-05.1",
+  "words": [
+    {
+      "id": "m1",
+      "text": "1 + 1 = 2",
+      "audio": "audio/m1.m4a"
+    },
+    {
+      "id": "m2",
+      "text": "2 + 1 = 3",
+      "audio": "audio/m2.m4a"
+    },
+    {
+      "id": "m3",
+      "text": "2 + 2 = 4",
+      "audio": "audio/m3.m4a"
+    },
+    {
+      "id": "m4",
+      "text": "3 + 1 = 4",
+      "audio": "audio/m4.m4a"
+    },
+    {
+      "id": "m5",
+      "text": "3 + 3 = 6",
+      "audio": "audio/m5.m4a"
+    },
+    {
+      "id": "m6",
+      "text": "4 + 2 = 6",
+      "audio": "audio/m6.m4a"
+    },
+    {
+      "id": "m7",
+      "text": "5 + 1 = 6",
+      "audio": "audio/m7.m4a"
+    },
+    {
+      "id": "m8",
+      "text": "5 + 5 = 10",
+      "audio": "audio/m8.m4a"
+    },
+    {
+      "id": "m9",
+      "text": "2 + 3 = 5",
+      "audio": "audio/m9.m4a"
+    },
+    {
+      "id": "m10",
+      "text": "1 + 4 = 5",
+      "audio": "audio/m10.m4a"
+    },
+    {
+      "id": "m11",
+      "text": "2 - 1 = 1",
+      "audio": "audio/m11.m4a"
+    },
+    {
+      "id": "m12",
+      "text": "3 - 1 = 2",
+      "audio": "audio/m12.m4a"
+    },
+    {
+      "id": "m13",
+      "text": "5 - 2 = 3",
+      "audio": "audio/m13.m4a"
+    },
+    {
+      "id": "m14",
+      "text": "6 - 3 = 3",
+      "audio": "audio/m14.m4a"
+    },
+    {
+      "id": "m15",
+      "text": "4 - 2 = 2",
+      "audio": "audio/m15.m4a"
+    },
+    {
+      "id": "m16",
+      "text": "10 - 5 = 5",
+      "audio": "audio/m16.m4a"
+    },
+    {
+      "id": "m17",
+      "text": "2 × 2 = 4",
+      "audio": "audio/m17.m4a"
+    },
+    {
+      "id": "m18",
+      "text": "2 × 3 = 6",
+      "audio": "audio/m18.m4a"
+    },
+    {
+      "id": "m19",
+      "text": "3 × 3 = 9",
+      "audio": "audio/m19.m4a"
+    },
+    {
+      "id": "m20",
+      "text": "4 × 2 = 8",
+      "audio": "audio/m20.m4a"
+    },
+    {
+      "id": "m21",
+      "text": "5 × 2 = 10",
+      "audio": "audio/m21.m4a"
+    },
+    {
+      "id": "m22",
+      "text": "6 ÷ 2 = 3",
+      "audio": "audio/m22.m4a"
+    },
+    {
+      "id": "m23",
+      "text": "8 ÷ 2 = 4",
+      "audio": "audio/m23.m4a"
+    },
+    {
+      "id": "m24",
+      "text": "10 ÷ 2 = 5",
+      "audio": "audio/m24.m4a"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>长方形</title>
+<link rel="stylesheet" href="../math/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="detail">
+    <h2>长方形</h2>
+    <div class="derive">
+      <svg viewBox="0 0 900 300" id="svg"></svg>
+      <div class="cap">每行 5 个，共 3 行：5 × 3 = 15 个小方格 → 面积 = 长 × 宽</div>
+    </div>
+    <div class="card2"><h3>特点</h3><p>对边一样长，四个角都是直角。</p></div>
+    <div class="card2"><h3>公式</h3><p class="formula">周长 = (长 + 宽) × 2<br>面积 = 长 × 宽</p></div>
+  </div>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', s=document.getElementById('svg');
+  var st=document.createElementNS(NS,'style');
+  st.textContent='@keyframes cellIn{0%{opacity:0}10%{opacity:1}90%{opacity:1}100%{opacity:0}}.cell{animation:cellIn 4s infinite}';
+  s.appendChild(st);
+  var x0=300,y0=70,c=60,cols=5,rows=3;
+  for(var r=0;r<rows;r++)for(var col=0;col<cols;col++){
+    var e=document.createElementNS(NS,'rect');
+    e.setAttribute('x',x0+col*c);e.setAttribute('y',y0+r*c);
+    e.setAttribute('width',c);e.setAttribute('height',c);
+    e.setAttribute('fill','#FFE082');e.setAttribute('stroke','#FF7043');e.setAttribute('stroke-width','2');
+    e.setAttribute('class','cell');e.style.animationDelay=((r*cols+col)*0.08)+'s';
+    s.appendChild(e);
+  }
+  var b=document.createElementNS(NS,'rect');
+  b.setAttribute('x',x0);b.setAttribute('y',y0);b.setAttribute('width',cols*c);b.setAttribute('height',rows*c);
+  b.setAttribute('fill','none');b.setAttribute('stroke','#FF7043');b.setAttribute('stroke-width','5');
+  s.appendChild(b);
+  function txt(x,y,t){var e=document.createElementNS(NS,'text');e.setAttribute('x',x);e.setAttribute('y',y);
+    e.setAttribute('class','lbl');e.setAttribute('text-anchor','middle');e.textContent=t;s.appendChild(e);}
+  txt(x0+cols*c/2,58,'5'); txt(x0-24,y0+rows*c/2+7,'3');
+})();
+</script>
+</body>
+</html>

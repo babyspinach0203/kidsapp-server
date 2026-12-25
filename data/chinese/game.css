@@ -1,0 +1,48 @@
+/* 通用答题游戏页样式：供所有 KidsGame 页面共用（听音选拼音、算数练习等）。
+   只影响引入本文件的页面，不改动 math/style.css 与 chinese/style.css。 */
+body{overflow:hidden;background:linear-gradient(135deg,#D9CDFF 0%,#B9D2FF 48%,#A8ECD2 100%)}
+.wrap{min-height:0}
+.bar{position:relative;justify-content:flex-end}
+.bar .gtitle{position:absolute;left:0;right:0;text-align:center;pointer-events:none;
+  font-size:3.8vh;font-weight:900;color:#3A238C;letter-spacing:.05em;
+  text-shadow:0 2px 0 rgba(255,255,255,.6)}
+.bar .score{font-size:2.8vh;font-weight:900;color:#B83A00;background:#fff;border-radius:999px;
+  padding:1vh 2.4vw;box-shadow:0 6px 16px rgba(40,30,90,.24);white-space:nowrap}
+.game{display:flex;flex-direction:column;flex:1;min-height:0}
+.listen{flex:0 0 24vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vh}
+.speak{border:none;outline:none;cursor:pointer;font-family:inherit;
+  background:linear-gradient(135deg,#5B4BE0,#3520A8);color:#fff;
+  border-radius:999px;padding:2.2vh 5vw;font-size:4.4vh;font-weight:900;letter-spacing:.04em;
+  box-shadow:0 12px 28px rgba(53,32,168,.5);transition:transform .14s,box-shadow .14s,filter .14s}
+.speak:hover,.speak:focus,.speak.focused,.speak.playing{outline:none;transform:scale(1.06);
+  box-shadow:0 0 0 7px #FFB300,0 18px 38px rgba(53,32,168,.55)}
+.speak:active,.speak.pressed{transform:scale(.96);filter:brightness(.92)}
+.tip{font-size:3.2vh;font-weight:900;color:#3A238C;min-height:3.8vh;text-align:center;
+  max-width:92vw;padding:0 2vw;line-height:1.25}
+.tip.bad{color:#C62828}
+.tip.good{color:#00695C}
+.opts{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);
+  gap:2.4vh;flex:1;min-height:0;padding:1.6vh 1.8vw;box-sizing:border-box}
+.opt{font-family:inherit;border:0;outline:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  border-radius:28px;font-size:8.6vh;font-weight:900;color:#fff;
+  box-shadow:0 14px 30px rgba(30,20,70,.32);
+  transition:transform .12s,box-shadow .12s,filter .12s}
+.opt.o1{background:linear-gradient(135deg,#FF8A3D,#D93F1C)}
+.opt.o2{background:linear-gradient(135deg,#5C7CFF,#3338C9)}
+.opt.o3{background:linear-gradient(135deg,#22AC63,#067245)}
+.opt.o4{background:linear-gradient(135deg,#16A4D4,#0A5F97)}
+.opt:hover,.opt:focus,.opt.focused{outline:none;transform:scale(1.025);
+  box-shadow:0 0 0 8px #FFC107,inset 0 0 0 4px rgba(255,255,255,.6),0 22px 46px rgba(30,20,70,.45);
+  filter:brightness(1.08)}
+.opt:active{transform:scale(.97)}
+.opt.right{background:linear-gradient(135deg,#00C853,#007A38)!important;color:#fff;
+  box-shadow:0 0 0 8px #FFF176,0 22px 46px rgba(30,20,70,.4)!important}
+.opt.wrong{background:linear-gradient(135deg,#E53935,#9B1414)!important;color:#fff;animation:optShake .36s;
+  box-shadow:0 0 0 8px #FF8A80,0 22px 46px rgba(30,20,70,.4)!important}
+/* 答错后柔和提示正确答案卡片：黄色描边 + 呼吸亮度，配合「这个读音是它」的提示 */
+.opt.hint{box-shadow:0 0 0 10px #FFEB3B,inset 0 0 0 4px rgba(255,255,255,.75),
+  0 22px 46px rgba(30,20,70,.45)!important;animation:hintPulse .68s ease-in-out infinite alternate}
+@keyframes hintPulse{from{filter:brightness(1)}to{filter:brightness(1.3)}}
+@keyframes optShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.2vw)}
+  50%{transform:translateX(1.2vw)}75%{transform:translateX(-.6vw)}}

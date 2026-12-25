@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拼音词语拆读候选</title>
+<style>
+body{font-family:-apple-system,sans-serif;padding:16px;background:#f7f7f7}
+h1{font-size:18px}
+.row{background:#fff;border-radius:10px;padding:12px;margin:10px 0;display:flex;align-items:center;gap:12px}
+.row b{font-size:16px}
+.row span{color:#666;font-size:13px;flex:1}
+button{font-size:16px;padding:8px 16px;border-radius:8px;border:0;background:#4a90d9;color:#fff}
+</style>
+</head>
+<body>
+<h1>「扫地」拆读候选（点按钮试听）</h1>
+<div class="row"><b>t1</b><span>s，ǎo，ǎo，sǎo。d，ì，ì，dì。sǎo dì。</span><button onclick="p('t1.m4a')">播放</button></div>
+<div class="row"><b>t2</b><span>ǎo，ǎo，ǎo，sǎo。ì，ì，ì，dì。sǎo dì。</span><button onclick="p('t2.m4a')">播放</button></div>
+<div class="row"><b>t3</b><span>s，s，s，ǎo，ǎo，sǎo。d，d，d，ì，ì，dì。sǎo dì。</span><button onclick="p('t3.m4a')">播放</button></div>
+<div class="row"><b>t4</b><span>丝，丝，丝，ǎo，ǎo，sǎo。得，得，得，ì，ì，dì。sǎo dì。</span><button onclick="p('t4.m4a')">播放</button></div>
+<div class="row"><b>t5</b><span>s，ǎo，sǎo。d，ì，dì。sǎo dì。</span><button onclick="p('t5.m4a')">播放</button></div>
+<div class="row"><b>t6</b><span>丝，ǎo，扫。得，ì，地。扫地。</span><button onclick="p('t6.m4a')">播放</button></div>
+<script>
+var a=null;
+function p(f){if(a){try{a.pause()}catch(e){}}a=new Audio(f);a.play();}
+</script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>算数练习</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../chinese/game.css">
+<style>
+/* 与英语听音游戏统一：顶部栏（标题+计分）、副标题、题干字号 */
+.practice .sub{flex:0 0 auto;text-align:center;font-size:2.7vh;font-weight:800;
+  color:#4B3A99;opacity:.92;padding:.4vh 0 1vh}
+.practice .problem{flex:0 0 13vh;font-size:10vh;letter-spacing:.02em;
+  text-shadow:0 2px 0 rgba(255,255,255,.55)}
+.practice .answer{flex:0 0 11vh;font-size:10vh}
+.key{outline:none}
+.key:hover,.key:focus,.key.focused{transform:scale(.95)!important;
+  box-shadow:0 0 0 5px rgba(108,92,231,.5),0 12px 26px rgba(60,60,120,.28)!important}
+.key:not(.clear):not(.ok):hover,.key:not(.clear):not(.ok):focus,.key:not(.clear):not(.ok).focused{
+  background:linear-gradient(135deg,#8E7BFF,#5B4BE0)!important;color:#fff!important}
+.key.clear:hover,.key.clear:focus,.key.clear.focused,
+.key.ok:hover,.key.ok:focus,.key.ok.focused{filter:brightness(.9)}
+.key.pressed{transform:scale(.9)!important;
+  box-shadow:0 0 0 6px rgba(108,92,231,.55),0 10px 24px rgba(60,60,120,.3)!important}
+.key:not(.clear):not(.ok).pressed{background:linear-gradient(135deg,#8E7BFF,#5B4BE0)!important;color:#fff!important}
+.key.clear.pressed,.key.ok.pressed{filter:brightness(.82)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="gtitle">算数练习</span>
+    <span class="score" id="score">答对 0 题</span>
+  </div>
+  <div class="practice">
+    <div class="sub" id="sub"></div>
+    <div class="problem" id="problem">? ? ? = ?</div>
+    <div class="answer" id="answer">?</div>
+    <div class="pad" id="pad"></div>
+  </div>
+</div>
+<script src="../chinese/fx.js"></script>
+<script>
+(function(){
+  var type = new URLSearchParams(location.search).get('type') || 'nocarry';
+  var isCarry = (type === 'carry');
+  document.getElementById('sub').textContent = isCarry ? '20以内进位加减法' : '20以内不进位加减法';
+
+  var a,b,op,ans,input='',celebrating=false,score=0;
+  var problemEl=document.getElementById('problem');
+  var answerEl=document.getElementById('answer');
+  var scoreEl=document.getElementById('score');
+
+  function genProblem(){
+    var add=Math.random()<0.5, ok=false, A=0,B=0;
+    for(var t=0;t<600 && !ok;t++){
+      if(add){
+        A=1+Math.floor(Math.random()*19);
+        B=1+Math.floor(Math.random()*(20-A));
+        var u=(A%10)+(B%10);
+        ok = isCarry ? (u>=10) : (u<=9);
+      } else {
+        A=2+Math.floor(Math.random()*19);
+        B=1+Math.floor(Math.random()*(A-1));
+        var ua=A%10, ub=B%10;
+        ok = isCarry ? (ua<ub) : (ua>=ub);
+      }
+    }
+    if(!ok){ if(add){A=isCarry?8:3;B=isCarry?7:4;} else {A=isCarry?15:18;B=isCarry?8:5;} }
+    a=A; b=B; op=add?'+':'-'; ans=add?(a+b):(a-b);
+    input='';
+  }
+  function render(){
+    problemEl.textContent = a+' '+op+' '+b+' = ?';
+    answerEl.textContent = input ? input : '?';
+    answerEl.style.color = '#2E9E4F';
+  }
+  function press(k){
+    if(celebrating) return;
+    if(k==='清除'){ input=''; render(); return; }
+    if(k==='确认'){ check(); return; }
+    if(input.length<2){ input+=k; render(); }
+  }
+  function check(){
+    if(!input) return;
+    var v=parseInt(input,10);
+    if(v===ans){
+      score++;
+      if(scoreEl) scoreEl.textContent = '答对 ' + score + ' 题';
+      // 悬浮学习窗里答题时，把答对事件上报给原生层累计进度。
+      if(window.KidsOverlay&&window.KidsOverlay.onCorrect){ try{ window.KidsOverlay.onCorrect(); }catch(e){} }
+      celebrate();
+    }
+    else {
+      answerEl.textContent='再试一次'; answerEl.style.color='#E53935'; input='';
+      setTimeout(function(){ if(!celebrating){ render(); } },800);
+    }
+  }
+
+  var pad=document.getElementById('pad');
+  var keys=[['1','2','3'],['4','5','6'],['7','8','9'],['清除','0','确认']];
+  keys.forEach(function(row){
+    row.forEach(function(label){
+      var d=document.createElement('div');
+      d.className='key';
+      if(label==='清除'){ d.className+=' clear'; }
+      else if(label==='确认'){ d.className+=' ok'; }
+      d.textContent=label;
+      d.tabIndex=0;
+      d.addEventListener('click',function(){
+        press(label);
+        d.classList.add('pressed');
+        clearTimeout(d._t);
+        d._t=setTimeout(function(){ d.classList.remove('pressed'); },450);
+      });
+      d.addEventListener('pointerdown',function(){ d.classList.add('pressed'); clearTimeout(d._t); });
+      ['pointercancel','pointerleave'].forEach(function(ev){
+        d.addEventListener(ev,function(){
+          clearTimeout(d._t);
+          d._t=setTimeout(function(){ d.classList.remove('pressed'); },150);
+        });
+      });
+      pad.appendChild(d);
+    });
+  });
+
+  var allKeys=[].slice.call(pad.children), fi=-1;
+  function focusKey(i){
+    if(fi>=0&&allKeys[fi]) allKeys[fi].classList.remove('focused');
+    fi=i;
+    if(fi>=0&&allKeys[fi]) allKeys[fi].classList.add('focused');
+  }
+  document.addEventListener('keydown',function(e){
+    var k=e.key||'', kc=e.keyCode||0;
+    var left=(k==='ArrowLeft'||kc===37), right=(k==='ArrowRight'||kc===39);
+    var up=(k==='ArrowUp'||kc===38), down=(k==='ArrowDown'||kc===40);
+    if(left||right||up||down){
+      e.preventDefault();
+      if(fi<0){ focusKey(0); return; }
+      var r=Math.floor(fi/3), c=fi%3;
+      if(left) c=Math.max(0,c-1);
+      else if(right) c=Math.min(2,c+1);
+      else if(up) r=Math.max(0,r-1);
+      else if(down) r=Math.min(3,r+1);
+      focusKey(r*3+c);
+    } else if(k==='Enter'||k===' '||kc===13||kc===23){
+      if(fi>=0){ e.preventDefault(); allKeys[fi].click(); }
+    }
+  });
+
+  // 庆祝特效统一走公共 chinese/fx.js（与拼音听音游戏同一套
+  // 彩带粒子 + 「太棒了！」弹字 + 上行音阶），不再在本页重复实现。
+  function celebrate(){
+    celebrating=true;
+    KidsFX.celebrate('太棒了！',function(){
+      celebrating=false; genProblem(); render();
+    });
+  }
+
+  genProblem(); render();
+})();
+</script>
+</body>
+</html>

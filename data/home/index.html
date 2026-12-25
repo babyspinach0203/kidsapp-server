@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>快乐学习</title>
+<link rel="stylesheet" href="../math/style.css">
+<link rel="stylesheet" href="../chinese/style.css">
+<style>
+  html,body{height:100%;margin:0;overflow:hidden}
+  .wrap{height:100vh;box-sizing:border-box;display:flex;flex-direction:column;
+    padding:1.6vh 1.6vw;max-width:none}
+  /* 5 个卡片：3 列 × 2 行，最后一格留空 */
+  .home-grid{flex:1;min-height:0;display:grid;
+    grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(2,1fr);
+    gap:1.6vh 1.6vw}
+  .subj{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:.8vh;border-radius:26px;text-decoration:none;color:#fff;
+    box-shadow:0 16px 34px rgba(60,60,120,.2);transition:transform .14s,box-shadow .14s;outline:none}
+  .subj .cn{font-size:6.2vh;font-weight:900;letter-spacing:.12em}
+  .subj .en{font-size:2.8vh;font-weight:800;opacity:.9;letter-spacing:.06em}
+  .subj:hover,.subj:focus,.subj.focused{transform:scale(1.03);
+    box-shadow:0 0 0 6px rgba(91,75,224,.55),0 18px 38px rgba(60,60,120,.32)}
+  .s-en{background:linear-gradient(135deg,#7AB8FF,#1E88E5)}
+  .s-py{background:linear-gradient(135deg,#9BD98F,#43A047)}
+  .s-cn{background:linear-gradient(135deg,#FFB07A,#F4511E)}
+  .s-ma{background:linear-gradient(135deg,#C58BFF,#7B1FA2)}
+  .s-gm{background:linear-gradient(135deg,#FFD54F,#FB8C00)}
+  .empty{visibility:hidden}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="home-grid">
+    <a class="subj s-en focusable" href="kids://subject?id=english&amp;name=%E8%8B%B1%E8%AF%AD">
+      <span class="cn">英语</span><span class="en">English</span></a>
+    <a class="subj s-py focusable" href="kids://subject?id=pinyin&amp;name=%E6%8B%BC%E9%9F%B3">
+      <span class="cn">拼音</span><span class="en">Pinyin</span></a>
+    <a class="subj s-cn focusable" href="kids://subject?id=chinese&amp;name=%E8%AF%AD%E6%96%87">
+      <span class="cn">语文</span><span class="en">Chinese</span></a>
+    <a class="subj s-ma focusable" href="kids://subject?id=math&amp;name=%E6%95%B0%E5%AD%A6">
+      <span class="cn">数学</span><span class="en">Math</span></a>
+    <a class="subj s-gm focusable" href="kids://subject?id=games&amp;name=%E6%B8%B8%E6%88%8F">
+      <span class="cn">游戏</span><span class="en">Arcade</span></a>
+    <div class="empty"></div>
+  </div>
+</div>
+<script src="../chinese/app.js"></script>
+</body>
+</html>

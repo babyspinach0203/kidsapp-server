@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>圆形</title>
+<link rel="stylesheet" href="../math/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="detail">
+    <h2>圆形</h2>
+    <div class="derive">
+      <svg viewBox="0 0 900 300" id="svg"></svg>
+      <div class="cap">把圆分成许多小扇形，交错拼成近似长方形：长 ≈ πr，宽 = r → 面积 = π × r × r</div>
+    </div>
+    <div class="card2"><h3>特点</h3><p>圆上任意一点到圆心的距离都相等，这个距离叫半径。</p></div>
+    <div class="card2"><h3>公式</h3><p class="formula">周长 = 2 × π × 半径<br>面积 = π × 半径 × 半径</p></div>
+  </div>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', s=document.getElementById('svg');
+  function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var cx=210, cy=155, r=105, N=8, PI=Math.PI;
+  for(var i=0;i<N;i++){
+    var a1=i*2*PI/N, a2=(i+1)*2*PI/N;
+    var x1=cx+r*Math.cos(a1), y1=cy+r*Math.sin(a1);
+    var x2=cx+r*Math.cos(a2), y2=cy+r*Math.sin(a2);
+    var d='M'+cx+','+cy+' L'+x1+','+y1+' A'+r+','+r+' 0 0 1 '+x2+','+y2+' Z';
+    s.appendChild(el('path',{d:d,fill:(i%2?'#FFC94D':'#FFE082'),stroke:'#FF7043','stroke-width':2}));
+  }
+  s.appendChild(el('line',{x1:cx,y1:cy,x2:cx+r,y2:cy,stroke:'#5B4BE0','stroke-width':3}));
+  s.appendChild(el('text',{x:cx+r/2,y:cy-8,class:'lbl','text-anchor':'middle'})).textContent='r';
+  var ar=el('text',{x:415,y:172,class:'lbl','text-anchor':'middle'});ar.textContent='→';ar.setAttribute('font-size','44');s.appendChild(ar);
+  var bx=470, bw=42.5, yt=90, yb=210;
+  for(var i=0;i<8;i++){
+    var x=bx+i*bw;
+    var pts = (i%2===0)
+      ? (x+','+yb+' '+(x+bw)+','+yb+' '+(x+bw/2)+','+yt)
+      : (x+','+yt+' '+(x+bw)+','+yt+' '+(x+bw/2)+','+yb);
+    s.appendChild(el('polygon',{points:pts,fill:(i%2?'#FFC94D':'#FFE082'),stroke:'#FF7043','stroke-width':2}));
+  }
+  s.appendChild(el('text',{x:bx+170,y:250,class:'lbl2','text-anchor':'middle'})).textContent='长 ≈ πr';
+  s.appendChild(el('text',{x:bx+170,y:78,class:'lbl2','text-anchor':'middle'})).textContent='宽 = r';
+})();
+</script>
+</body>
+</html>

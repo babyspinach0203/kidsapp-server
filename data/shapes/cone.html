@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>圆锥</title>
+<link rel="stylesheet" href="../math/style.css">
+<style>@keyframes faceIn{0%{opacity:0}10%{opacity:1}90%{opacity:1}100%{opacity:0}}.f{animation:faceIn 4s infinite}</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="detail">
+    <h2>圆锥</h2>
+    <div class="dlabel">体积推导</div>
+    <div class="derive two">
+      <svg viewBox="0 0 900 300">
+        <path d="M170,95 L170,205 A55,18 0 0 0 280,205 L280,95 Z" fill="#FFE082" stroke="#FF7043" stroke-width="5" stroke-linejoin="round"/>
+        <ellipse cx="225" cy="95" rx="55" ry="18" fill="#FFF3C4" stroke="#FF7043" stroke-width="5"/>
+        <text x="225" y="250" class="lbl" text-anchor="middle">圆柱</text>
+        <text x="400" y="160" class="lbl" text-anchor="middle" font-size="30">× 1/3</text>
+        <path d="M520,55 L460,205 A60,20 0 0 0 580,205 Z" fill="#FFE082" stroke="#FF7043" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M460,205 A60,20 0 0 1 580,205" fill="none" stroke="#FF7043" stroke-width="4" opacity="0.5"/>
+        <text x="520" y="250" class="lbl" text-anchor="middle">圆锥</text>
+      </svg>
+      <div class="cap">等底等高时，圆锥的体积是圆柱的 1/3 → 圆锥体积 = 底面积 × 高 ÷ 3</div>
+    </div>
+    <div class="dlabel">表面积推导（拓展）</div>
+    <div class="derive two">
+      <svg viewBox="0 0 900 300">
+        <circle class="f" style="animation-delay:.0s" cx="250" cy="185" r="58" fill="#FFE082" stroke="#FF7043" stroke-width="4"/>
+        <text x="250" y="272" class="lbl" text-anchor="middle">底面圆</text>
+        <path class="f" style="animation-delay:.2s" d="M580,150 L635,54.7 A110,110 0 0 1 635,245.3 Z" fill="#FFC94D" stroke="#FF7043" stroke-width="4" stroke-linejoin="round"/>
+        <text x="700" y="156" class="lbl">侧面展开是扇形</text>
+      </svg>
+      <div class="cap">圆锥侧面展开是一个扇形，再加上底面圆 → 小学只需认识，公式在中学学习</div>
+    </div>
+    <div class="card2"><h3>特点与公式</h3><p>底面是一个圆，侧面是曲面，有一个顶点。<br><span class="formula">体积 = 1/3 × 底面积 × 高</span></p></div>
+  </div>
+</div>
+</body>
+</html>

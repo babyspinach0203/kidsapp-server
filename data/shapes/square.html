@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>正方形</title>
+<link rel="stylesheet" href="../math/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="detail">
+    <h2>正方形</h2>
+    <div class="derive">
+      <svg viewBox="0 0 900 300" id="svg"></svg>
+      <div class="cap">每行 4 个，共 4 行：4 × 4 = 16 个小方格 → 面积 = 边长 × 边长</div>
+    </div>
+    <div class="card2"><h3>特点</h3><p>四条边一样长，四个角都是直角。</p></div>
+    <div class="card2"><h3>公式</h3><p class="formula">周长 = 边长 × 4<br>面积 = 边长 × 边长</p></div>
+  </div>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', s=document.getElementById('svg');
+  var st=document.createElementNS(NS,'style');
+  st.textContent='@keyframes cellIn{0%{opacity:0}10%{opacity:1}90%{opacity:1}100%{opacity:0}}.cell{animation:cellIn 4s infinite}';
+  s.appendChild(st);
+  var x0=340,y0=45,c=55;
+  for(var r=0;r<4;r++)for(var col=0;col<4;col++){
+    var e=document.createElementNS(NS,'rect');
+    e.setAttribute('x',x0+col*c);e.setAttribute('y',y0+r*c);
+    e.setAttribute('width',c);e.setAttribute('height',c);
+    e.setAttribute('fill','#FFE082');e.setAttribute('stroke','#FF7043');e.setAttribute('stroke-width','2');
+    e.setAttribute('class','cell');e.style.animationDelay=((r*4+col)*0.08)+'s';
+    s.appendChild(e);
+  }
+  var b=document.createElementNS(NS,'rect');
+  b.setAttribute('x',x0);b.setAttribute('y',y0);b.setAttribute('width',4*c);b.setAttribute('height',4*c);
+  b.setAttribute('fill','none');b.setAttribute('stroke','#FF7043');b.setAttribute('stroke-width','5');
+  s.appendChild(b);
+  function txt(x,y,t){var e=document.createElementNS(NS,'text');e.setAttribute('x',x);e.setAttribute('y',y);
+    e.setAttribute('class','lbl');e.setAttribute('text-anchor','middle');e.textContent=t;s.appendChild(e);}
+  txt(x0+2*c,34,'4'); txt(x0-22,y0+2*c+7,'4');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>圆柱</title>
+<link rel="stylesheet" href="../math/style.css">
+<style>@keyframes faceIn{0%{opacity:0}10%{opacity:1}90%{opacity:1}100%{opacity:0}}.f{animation:faceIn 4s infinite}</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="detail">
+    <h2>圆柱</h2>
+    <div class="dlabel">体积推导</div>
+    <div class="derive two">
+      <svg viewBox="0 0 900 300">
+        <circle cx="210" cy="150" r="88" fill="#FFE082" stroke="#FF7043" stroke-width="5"/>
+        <line x1="210" y1="150" x2="298" y2="150" stroke="#5B4BE0" stroke-width="3"/>
+        <text x="254" y="142" class="lbl" text-anchor="middle">r</text>
+        <text x="210" y="278" class="lbl" text-anchor="middle">底面积 S</text>
+        <text x="405" y="172" class="lbl" text-anchor="middle" font-size="44">→</text>
+        <path d="M500,90 L500,210 A70,22 0 0 0 640,210 L640,90 Z" fill="#FFE082" stroke="#FF7043" stroke-width="5" stroke-linejoin="round"/>
+        <ellipse cx="570" cy="90" rx="70" ry="22" fill="#FFF3C4" stroke="#FF7043" stroke-width="5"/>
+        <line x1="680" y1="90" x2="680" y2="210" stroke="#5B4BE0" stroke-width="3" stroke-dasharray="8 6"/>
+        <line x1="670" y1="90" x2="690" y2="90" stroke="#5B4BE0" stroke-width="3"/>
+        <line x1="670" y1="210" x2="690" y2="210" stroke="#5B4BE0" stroke-width="3"/>
+        <text x="700" y="156" class="lbl">高</text>
+      </svg>
+      <div class="cap">圆柱的体积 = 底面积 × 高（V = S × h）</div>
+    </div>
+    <div class="dlabel">表面积推导</div>
+    <div class="derive two">
+      <svg viewBox="0 0 900 300">
+        <circle class="f" style="animation-delay:.0s" cx="449" cy="65" r="45" fill="#FFC94D" stroke="#FF7043" stroke-width="4"/>
+        <rect class="f" style="animation-delay:.15s" x="308" y="110" width="283" height="80" fill="#FFE082" stroke="#FF7043" stroke-width="4"/>
+        <circle class="f" style="animation-delay:.3s" cx="449" cy="235" r="45" fill="#FFC94D" stroke="#FF7043" stroke-width="4"/>
+        <text x="600" y="155" class="lbl">高</text>
+        <text x="449" y="160" class="lbl" text-anchor="middle">侧面（长 = 底面周长）</text>
+      </svg>
+      <div class="cap">侧面展开是长方形（长=底面周长，宽=高），再加两个底面圆 → 表面积 = 底面周长×高 + 底面积×2</div>
+    </div>
+    <div class="card2"><h3>特点与公式</h3><p>上下两个底面是完全相同的圆，侧面是曲面。<br><span class="formula">体积 = 底面积×高；表面积 = 侧面积 + 底面积×2</span></p></div>
+  </div>
+</div>
+</body>
+</html>

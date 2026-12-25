@@ -1,0 +1,33 @@
+<!--
+  标准页面骨架模板（构建期模板，不随 resources 同步到电视）。
+  用法：python3 tools/gen_page.py page --out data/<模块>/<文件>.html --title ... --heading ...
+  占位符：
+    {{BASE}}          到 data 根目录的相对前缀（子目录页为 "../"）
+    {{TITLE}}         <title>
+    {{HEADING}}       页面大标题（传空则不输出 h1）
+    {{EXTRA_HEAD}}    额外 <link>/<style>，例如模块自己的 style.css
+    {{CONTENT}}       <div class="wrap"> 内的主体 HTML
+    {{SCROLL_HINT}}   可选滚动提示（不需要就留空）
+    {{EXTRA_SCRIPT}}  额外脚本引用或内联脚本
+  约定：所有卡片/入口加 class="focusable"，中文/拼音/英语页统一由 chinese/app.js
+        接管遥控器焦点；发音卡片加 data-audio="相对路径"。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="{{BASE}}math/style.css">
+{{EXTRA_HEAD}}
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title center">{{HEADING}}</h1>
+{{CONTENT}}
+</div>
+{{SCROLL_HINT}}
+<script src="{{BASE}}chinese/app.js"></script>
+{{EXTRA_SCRIPT}}
+</body>
+</html>

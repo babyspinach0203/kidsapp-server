@@ -1,0 +1,492 @@
+{
+ "version": "2026-12-25.1",
+ "groups": [
+  {
+   "id": "yunmu",
+   "name": "单韵母",
+   "sub": "6 个单韵母",
+   "words": [
+    {
+     "id": "a",
+     "text": "a",
+     "audio": "audio/a.m4a"
+    },
+    {
+     "id": "o",
+     "text": "o",
+     "audio": "audio/o.m4a"
+    },
+    {
+     "id": "e",
+     "text": "e",
+     "audio": "audio/e.m4a"
+    },
+    {
+     "id": "i",
+     "text": "i",
+     "audio": "audio/i.m4a"
+    },
+    {
+     "id": "u",
+     "text": "u",
+     "audio": "audio/u.m4a"
+    },
+    {
+     "id": "v",
+     "text": "ü",
+     "audio": "audio/v.m4a"
+    }
+   ]
+  },
+  {
+   "id": "shengmu",
+   "name": "声母",
+   "sub": "23 个声母",
+   "words": [
+    {
+     "id": "b",
+     "text": "b",
+     "audio": "audio/b.m4a"
+    },
+    {
+     "id": "p",
+     "text": "p",
+     "audio": "audio/p.m4a"
+    },
+    {
+     "id": "m",
+     "text": "m",
+     "audio": "audio/m.m4a"
+    },
+    {
+     "id": "f",
+     "text": "f",
+     "audio": "audio/f.m4a"
+    },
+    {
+     "id": "d",
+     "text": "d",
+     "audio": "audio/d.m4a"
+    },
+    {
+     "id": "t",
+     "text": "t",
+     "audio": "audio/t.m4a"
+    },
+    {
+     "id": "n",
+     "text": "n",
+     "audio": "audio/n.m4a"
+    },
+    {
+     "id": "l",
+     "text": "l",
+     "audio": "audio/l.m4a"
+    },
+    {
+     "id": "g",
+     "text": "g",
+     "audio": "audio/g.m4a"
+    },
+    {
+     "id": "k",
+     "text": "k",
+     "audio": "audio/k.m4a"
+    },
+    {
+     "id": "h",
+     "text": "h",
+     "audio": "audio/h.m4a"
+    },
+    {
+     "id": "j",
+     "text": "j",
+     "audio": "audio/j.m4a"
+    },
+    {
+     "id": "q",
+     "text": "q",
+     "audio": "audio/q.m4a"
+    },
+    {
+     "id": "x",
+     "text": "x",
+     "audio": "audio/x.m4a"
+    },
+    {
+     "id": "zh",
+     "text": "zh",
+     "audio": "audio/zh.m4a"
+    },
+    {
+     "id": "ch",
+     "text": "ch",
+     "audio": "audio/ch.m4a"
+    },
+    {
+     "id": "sh",
+     "text": "sh",
+     "audio": "audio/sh.m4a"
+    },
+    {
+     "id": "r",
+     "text": "r",
+     "audio": "audio/r.m4a"
+    },
+    {
+     "id": "z",
+     "text": "z",
+     "audio": "audio/z.m4a"
+    },
+    {
+     "id": "c",
+     "text": "c",
+     "audio": "audio/c.m4a"
+    },
+    {
+     "id": "s",
+     "text": "s",
+     "audio": "audio/s.m4a"
+    },
+    {
+     "id": "y",
+     "text": "y",
+     "audio": "audio/y.m4a"
+    },
+    {
+     "id": "w",
+     "text": "w",
+     "audio": "audio/w.m4a"
+    }
+   ]
+  },
+  {
+   "id": "yunmu2",
+   "name": "复韵母·鼻韵母",
+   "sub": "复/前鼻/后鼻韵母",
+   "words": [
+    {
+     "id": "ai",
+     "text": "ai",
+     "audio": "audio/ai.m4a"
+    },
+    {
+     "id": "ei",
+     "text": "ei",
+     "audio": "audio/ei.m4a"
+    },
+    {
+     "id": "ui",
+     "text": "ui",
+     "audio": "audio/ui.m4a"
+    },
+    {
+     "id": "ao",
+     "text": "ao",
+     "audio": "audio/ao.m4a"
+    },
+    {
+     "id": "ou",
+     "text": "ou",
+     "audio": "audio/ou.m4a"
+    },
+    {
+     "id": "iu",
+     "text": "iu",
+     "audio": "audio/iu.m4a"
+    },
+    {
+     "id": "ie",
+     "text": "ie",
+     "audio": "audio/ie.m4a"
+    },
+    {
+     "id": "ve",
+     "text": "üe",
+     "audio": "audio/ve.m4a"
+    },
+    {
+     "id": "er",
+     "text": "er",
+     "audio": "audio/er.m4a"
+    },
+    {
+     "id": "an",
+     "text": "an",
+     "audio": "audio/an.m4a"
+    },
+    {
+     "id": "en",
+     "text": "en",
+     "audio": "audio/en.m4a"
+    },
+    {
+     "id": "in",
+     "text": "in",
+     "audio": "audio/in.m4a"
+    },
+    {
+     "id": "un",
+     "text": "un",
+     "audio": "audio/un.m4a"
+    },
+    {
+     "id": "vn",
+     "text": "ün",
+     "audio": "audio/vn.m4a"
+    },
+    {
+     "id": "ang",
+     "text": "ang",
+     "audio": "audio/ang.m4a"
+    },
+    {
+     "id": "eng",
+     "text": "eng",
+     "audio": "audio/eng.m4a"
+    },
+    {
+     "id": "ing",
+     "text": "ing",
+     "audio": "audio/ing.m4a"
+    },
+    {
+     "id": "ong",
+     "text": "ong",
+     "audio": "audio/ong.m4a"
+    }
+   ]
+  },
+  {
+   "id": "zhengti",
+   "name": "整体认读",
+   "sub": "16 个整体认读音节",
+   "words": [
+    {
+     "id": "zhi",
+     "text": "zhi",
+     "audio": "audio/zhi.m4a"
+    },
+    {
+     "id": "chi",
+     "text": "chi",
+     "audio": "audio/chi.m4a"
+    },
+    {
+     "id": "shi",
+     "text": "shi",
+     "audio": "audio/shi.m4a"
+    },
+    {
+     "id": "ri",
+     "text": "ri",
+     "audio": "audio/ri.m4a"
+    },
+    {
+     "id": "zi",
+     "text": "zi",
+     "audio": "audio/zi.m4a"
+    },
+    {
+     "id": "ci",
+     "text": "ci",
+     "audio": "audio/ci.m4a"
+    },
+    {
+     "id": "si",
+     "text": "si",
+     "audio": "audio/si.m4a"
+    },
+    {
+     "id": "yi",
+     "text": "yi",
+     "audio": "audio/yi.m4a"
+    },
+    {
+     "id": "wu",
+     "text": "wu",
+     "audio": "audio/wu.m4a"
+    },
+    {
+     "id": "yu",
+     "text": "yu",
+     "audio": "audio/yu.m4a"
+    },
+    {
+     "id": "ye",
+     "text": "ye",
+     "audio": "audio/ye.m4a"
+    },
+    {
+     "id": "yue",
+     "text": "yue",
+     "audio": "audio/yue.m4a"
+    },
+    {
+     "id": "yuan",
+     "text": "yuan",
+     "audio": "audio/yuan.m4a"
+    },
+    {
+     "id": "yin",
+     "text": "yin",
+     "audio": "audio/yin.m4a"
+    },
+    {
+     "id": "yun",
+     "text": "yun",
+     "audio": "audio/yun.m4a"
+    },
+    {
+     "id": "ying",
+     "text": "ying",
+     "audio": "audio/ying.m4a"
+    }
+   ]
+  },
+  {
+   "id": "pindulianxi",
+   "name": "拼读练习",
+   "sub": "20 个拼读练习",
+   "words": [
+    {
+     "id": "pd_ba",
+     "text": "b-à→bà（爸）",
+     "audio": "audio/pd_ba.m4a"
+    },
+    {
+     "id": "pd_ma",
+     "text": "m-ā→mā（妈）",
+     "audio": "audio/pd_ma.m4a"
+    },
+    {
+     "id": "pd_hao",
+     "text": "h-ǎo→hǎo（好）",
+     "audio": "audio/pd_hao.m4a"
+    },
+    {
+     "id": "pd_da",
+     "text": "d-à→dà（大）",
+     "audio": "audio/pd_da.m4a"
+    },
+    {
+     "id": "pd_xiao",
+     "text": "x-iǎo→xiǎo（小）",
+     "audio": "audio/pd_xiao.m4a"
+    },
+    {
+     "id": "pd_shu",
+     "text": "sh-ū→shū（书）",
+     "audio": "audio/pd_shu.m4a"
+    },
+    {
+     "id": "pd_niu",
+     "text": "n-iú→niú（牛）",
+     "audio": "audio/pd_niu.m4a"
+    },
+    {
+     "id": "pd_yang",
+     "text": "y-áng→yáng（羊）",
+     "audio": "audio/pd_yang.m4a"
+    },
+    {
+     "id": "pd_sao1",
+     "text": "s-āo→sāo",
+     "audio": "audio/pd_sao1.m4a"
+    },
+    {
+     "id": "pd_sao3",
+     "text": "s-ǎo→sǎo",
+     "audio": "audio/pd_sao3.m4a"
+    },
+    {
+     "id": "pd_sao4",
+     "text": "s-ào→sào",
+     "audio": "audio/pd_sao4.m4a"
+    },
+    {
+     "id": "pd_zou1",
+     "text": "z-ōu→zōu",
+     "audio": "audio/pd_zou1.m4a"
+    },
+    {
+     "id": "pd_zou3",
+     "text": "z-ǒu→zǒu",
+     "audio": "audio/pd_zou3.m4a"
+    },
+    {
+     "id": "pd_zou4",
+     "text": "z-òu→zòu",
+     "audio": "audio/pd_zou4.m4a"
+    },
+    {
+     "id": "pd_cao1",
+     "text": "c-āo→cāo",
+     "audio": "audio/pd_cao1.m4a"
+    },
+    {
+     "id": "pd_cao2",
+     "text": "c-áo→cáo",
+     "audio": "audio/pd_cao2.m4a"
+    },
+    {
+     "id": "pd_cao3",
+     "text": "c-ǎo→cǎo",
+     "audio": "audio/pd_cao3.m4a"
+    },
+    {
+     "id": "pd_sou1",
+     "text": "s-ōu→sōu",
+     "audio": "audio/pd_sou1.m4a"
+    },
+    {
+     "id": "pd_sou3",
+     "text": "s-ǒu→sǒu",
+     "audio": "audio/pd_sou3.m4a"
+    },
+    {
+     "id": "pd_sou4",
+     "text": "s-òu→sòu",
+     "audio": "audio/pd_sou4.m4a"
+    }
+   ]
+  },
+  {
+   "id": "ciyu",
+   "name": "拼音词语",
+   "sub": "6 个词语",
+   "words": [
+    {
+     "id": "cy_saodi",
+     "text": "sǎo dì（扫地）",
+     "audio": "audio/cy_saodi_pindu.m4a"
+    },
+    {
+     "id": "cy_zoulu",
+     "text": "zǒu lù（走路）",
+     "audio": "audio/cy_zoulu_pindu.m4a"
+    },
+    {
+     "id": "cy_paobu",
+     "text": "pǎo bù（跑步）",
+     "audio": "audio/cy_paobu_pindu.m4a"
+    },
+    {
+     "id": "cy_baobei",
+     "text": "bǎo bèi（宝贝）",
+     "audio": "audio/cy_baobei_pindu.m4a"
+    },
+    {
+     "id": "cy_zaocao",
+     "text": "zǎo cāo（早操）",
+     "audio": "audio/cy_zaocao_pindu.m4a"
+    },
+    {
+     "id": "cy_souji",
+     "text": "sōu jí（搜集）",
+     "audio": "audio/cy_souji_pindu.m4a"
+    }
+   ]
+  }
+ ]
+}

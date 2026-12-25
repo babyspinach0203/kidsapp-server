@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习时间到</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#2B1B5A 0%,#3D2A7A 55%,#1F1440 100%);
+    color:#fff;overflow:hidden}
+  .page{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:1.6vh 2.4vw 2.2vh}
+  .hint{flex:0 0 auto;font-size:2.6vh;font-weight:800;color:#FFD54F;text-align:center;margin:0 0 1.8vh}
+  .grid4{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,1fr);
+    grid-template-rows:repeat(2,1fr);gap:2.2vh}
+  .subj{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;
+    border-radius:28px;text-decoration:none;color:#fff;font-weight:900;
+    box-shadow:0 14px 34px rgba(0,0,0,.34);transition:transform .14s,box-shadow .14s;
+    outline:none;-webkit-tap-highlight-color:transparent}
+  .subj b{font-size:6vh;letter-spacing:.08em}
+  .subj small{font-size:2.5vh;font-weight:800;opacity:.94}
+  .s1{background:linear-gradient(135deg,#FF7043,#D84315)}
+  .s2{background:linear-gradient(135deg,#7C4DFF,#4527A0)}
+  .s3{background:linear-gradient(135deg,#26A69A,#00695C)}
+  .s4{background:linear-gradient(135deg,#42A5F5,#0D47A1)}
+  .subj:hover,.subj:focus,.subj.focused{transform:scale(1.04);
+    box-shadow:0 0 0 8px #FFC107,0 20px 46px rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hint" id="hint">选一个，答对 5 道题就能继续看</div>
+  <div class="grid4">
+    <a class="subj s1 focusable" href="../pinyin/game.html"><b>拼音</b><small>听音选拼音</small></a>
+    <a class="subj s2 focusable" href="../math/practice.html"><b>数学</b><small>算数练习</small></a>
+    <a class="subj s3 focusable" href="../english/game.html"><b>英语</b><small>听音选字母</small></a>
+    <a class="subj s4 focusable" href="../chinese/game.html"><b>语文</b><small>听音选汉字</small></a>
+  </div>
+</div>
+<script src="../chinese/app.js"></script>
+<script>
+  // 供原生层调用：更新进度文案（答题时由 OverlayService 注入计数）
+  window.KidsOverlayPage = {
+    setProgress: function (done, target) {
+      var el = document.getElementById('progress');
+      if (el) el.textContent = '答对 ' + done + ' / ' + target + ' 题';
+      var h = document.getElementById('hint');
+      if (h && done >= target) h.textContent = '完成啦，马上就能继续看';
+    }
+  };
+</script>
+</body>
+</html>

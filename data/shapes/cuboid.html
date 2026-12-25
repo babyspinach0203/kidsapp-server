@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>长方体</title>
+<link rel="stylesheet" href="../math/style.css">
+<style>@keyframes faceIn{0%{opacity:0}8%{opacity:1}92%{opacity:1}100%{opacity:0}}.f{animation:faceIn 4s infinite}</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="detail">
+    <h2>长方体</h2>
+    <div class="dlabel">体积推导</div>
+    <div class="derive two">
+      <svg viewBox="0 0 900 300" id="svg"></svg>
+      <div class="cap">每层 4 × 3 = 12 个小正方体，共 2 层：4 × 3 × 2 = 24 个 → 体积 = 长 × 宽 × 高</div>
+    </div>
+    <div class="dlabel">表面积推导</div>
+    <div class="derive two">
+      <svg viewBox="0 0 900 300">
+        <rect class="f" style="animation-delay:.0s" x="240" y="5" width="120" height="90" fill="#FFF3C4" stroke="#FF7043" stroke-width="4"/>
+        <rect class="f" style="animation-delay:.1s" x="240" y="95" width="120" height="70" fill="#FFE082" stroke="#FF7043" stroke-width="4"/>
+        <rect class="f" style="animation-delay:.2s" x="360" y="95" width="90" height="70" fill="#FFC94D" stroke="#FF7043" stroke-width="4"/>
+        <rect class="f" style="animation-delay:.3s" x="450" y="95" width="120" height="70" fill="#FFE082" stroke="#FF7043" stroke-width="4"/>
+        <rect class="f" style="animation-delay:.4s" x="570" y="95" width="90" height="70" fill="#FFC94D" stroke="#FF7043" stroke-width="4"/>
+        <rect class="f" style="animation-delay:.5s" x="240" y="165" width="120" height="90" fill="#FFF3C4" stroke="#FF7043" stroke-width="4"/>
+        <text x="300" y="55" class="lbl2" text-anchor="middle">长×宽</text>
+        <text x="300" y="135" class="lbl2" text-anchor="middle">长×高</text>
+        <text x="405" y="135" class="lbl2" text-anchor="middle">宽×高</text>
+      </svg>
+      <div class="cap">6 个面：2 个(长×宽) + 2 个(长×高) + 2 个(宽×高) → 表面积 = (长×宽 + 长×高 + 宽×高) × 2</div>
+    </div>
+    <div class="card2"><h3>特点与公式</h3><p>6 个面，相对的面完全相同；12 条棱、8 个顶点。<br><span class="formula">体积 = 长×宽×高；表面积 = (长×宽 + 长×高 + 宽×高) × 2</span></p></div>
+  </div>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', s=document.getElementById('svg');
+  function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function poly(pts,fill){s.appendChild(el('polygon',{points:pts.map(function(p){return p[0]+','+p[1];}).join(' '),fill:fill,stroke:'#FF7043','stroke-width':4,'stroke-linejoin':'round'}));}
+  function line(a,b){s.appendChild(el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#FF7043','stroke-width':2,opacity:0.55}));}
+  function lbl(x,y,t,anchor){var e=el('text',{x:x,y:y,class:'lbl','text-anchor':anchor||'middle'});e.textContent=t;s.appendChild(e);}
+  var L=4,Wd=3,Hh=2,x0=320,y0=80,W=260,H=150,dx=120,dy=70;
+  var A=[x0,y0],B=[x0+W,y0],C=[x0+W,y0+H],D=[x0,y0+H],Ap=[x0+dx,y0-dy],Bp=[x0+W+dx,y0-dy],Cp=[x0+W+dx,y0+H-dy];
+  poly([A,B,C,D],'#FFE082'); poly([A,B,Bp,Ap],'#FFF3C4'); poly([B,C,Cp,Bp],'#FFC94D');
+  for(var i=1;i<L;i++) line([x0+i*W/L,y0],[x0+i*W/L,y0+H]);
+  for(var j=1;j<Hh;j++) line([x0,y0+j*H/Hh],[x0+W,y0+j*H/Hh]);
+  for(var i=1;i<L;i++){var p=[x0+i*W/L,y0];line(p,[p[0]+dx,p[1]-dy]);}
+  for(var j=1;j<Wd;j++){var p=[x0+j*dx/Wd,y0-j*dy/Wd];line(p,[p[0]+W,p[1]]);}
+  for(var j=1;j<Hh;j++){var p=[x0+W,y0+j*H/Hh];line(p,[p[0]+dx,p[1]-dy]);}
+  for(var i=1;i<Wd;i++){var p=[x0+W+i*dx/Wd,y0-i*dy/Wd];line(p,[p[0],p[1]+H]);}
+  lbl(x0+W/2,y0+H+34,'长'); lbl(x0-18,y0+H/2+6,'高','end'); lbl(x0+W+dx/2+22,y0-dy/2-4,'宽');
+})();
+</script>
+</body>
+</html>

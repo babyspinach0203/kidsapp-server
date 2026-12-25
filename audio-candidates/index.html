@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>答错提示音 · 候选试听</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 24px 60px;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(135deg,#EFE9FF,#DCE9FF 55%,#D6F5E8);color:#2B1B66;min-height:100vh}
+  .head{max-width:860px;margin:0 auto 26px;text-align:center}
+  h1{font-size:30px;margin:0 0 10px;letter-spacing:.02em}
+  .sub{font-size:15px;color:#5B4B8A;line-height:1.7}
+  .note{max-width:860px;margin:0 auto 24px;background:rgba(255,255,255,.72);border:1px solid rgba(91,75,224,.18);
+    border-radius:14px;padding:14px 18px;font-size:14px;line-height:1.8;color:#43356F}
+  .list{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+  .card{background:#fff;border-radius:18px;padding:20px 22px;box-shadow:0 8px 24px rgba(50,40,110,.12);
+    display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  .tag{width:52px;height:52px;flex:0 0 52px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-size:24px;font-weight:900;color:#fff;background:linear-gradient(135deg,#7B62F0,#4A2FC0)}
+  .info{flex:1;min-width:230px}
+  .line{font-size:21px;font-weight:800;margin-bottom:6px}
+  .meta{font-size:13px;color:#7A6CA8}
+  .btns{display:flex;gap:10px;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:999px;padding:11px 20px;font-size:15px;font-weight:800;
+    background:linear-gradient(135deg,#5B4BE0,#3520A8);color:#fff;box-shadow:0 6px 16px rgba(53,32,168,.28)}
+  button.sec{background:#F0ECFF;color:#4A32B8;box-shadow:none;border:2px solid #D9CFFF}
+  button:active{transform:scale(.96)}
+  .playing{outline:4px solid #FFC107;outline-offset:3px}
+  footer{max-width:860px;margin:28px auto 0;text-align:center;font-size:13px;color:#6B5C9C}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>答错提示音 · AI 语音候选</h1>
+  <div class="sub">传统 TTS 都偏生硬，这 3 个改用神经网络语音（AI 语音合成）生成，语气更自然。<br>点「听这句」单听提示句，点「听完整效果」会像实际游戏一样在句尾接上拼音读音。</div>
+</div>
+<div class="note">
+  音量已统一归一化到与现有拼音音频一致；候选放在 <code>audio-candidates/</code>，<b>不在同步清单里，线上文件未改动</b>。
+  选定后告诉我字母（F / G / H），我再替换 <code>chinese/audio/hint-wrong.m4a</code> 并同步电视。
+</div>
+<div class="list" id="list"></div>
+<footer>句尾示例读音：wu（数据/pinyin/audio/wu.m4a 的副本）　·　传统 TTS 候选 A–E 已弃用，文件仍保留在目录</footer>
+<script>
+var CANDS=[
+ {tag:'F',text:'小朋友，这个拼音呀，读',meta:'AI 温暖女声 Xiaoxiao · 放慢 10%、音调 +8Hz · 2.76s · 推荐',file:'hint-F.m4a'},
+ {tag:'G',text:'宝贝，这个呀，读',meta:'AI 活泼卡通女声 Xiaoyi · 放慢 5%、音调 +10Hz · 1.82s',file:'hint-G.m4a'},
+ {tag:'H',text:'小朋友，这个读',meta:'AI 可爱童声 Yunxia · 放慢 8% · 1.72s',file:'hint-H.m4a'}
+];
+var cur=null;
+function stop(){ if(cur){ try{cur.pause();}catch(e){} cur=null; }
+  document.querySelectorAll('button').forEach(function(b){b.classList.remove('playing');}); }
+function playOne(src,btn){
+  stop(); var a=new Audio(src); cur=a; btn.classList.add('playing');
+  a.onended=function(){btn.classList.remove('playing');};
+  var p=a.play(); if(p&&p.catch)p.catch(function(){btn.classList.remove('playing');});
+}
+function playFull(c,btn){
+  stop(); var a=new Audio(c.file); cur=a; btn.classList.add('playing');
+  var p=a.play(); if(p&&p.catch)p.catch(function(){btn.classList.remove('playing');});
+  var done=false;
+  function tail(){ if(done)return; done=true;
+    setTimeout(function(){
+      var b=new Audio('tail-wu.m4a'); cur=b;
+      b.onended=function(){btn.classList.remove('playing');};
+      var q=b.play(); if(q&&q.catch)q.catch(function(){btn.classList.remove('playing');});
+    },60); }
+  a.onended=tail; a.onerror=tail; setTimeout(tail,3400);
+}
+var list=document.getElementById('list');
+CANDS.forEach(function(c){
+  var d=document.createElement('div'); d.className='card';
+  d.innerHTML='<div class="tag">'+c.tag+'</div><div class="info"><div class="line">'+c.text+'</div>'+
+    '<div class="meta">'+c.meta+'</div></div><div class="btns">'+
+    '<button data-k="one">▶ 听这句</button><button class="sec" data-k="full">▶ 听完整效果</button></div>';
+  var bs=d.querySelectorAll('button');
+  bs[0].onclick=function(){playOne(c.file,bs[0]);};
+  bs[1].onclick=function(){playFull(c,bs[1]);};
+  list.appendChild(d);
+});
+</script>
+</body>
+</html>

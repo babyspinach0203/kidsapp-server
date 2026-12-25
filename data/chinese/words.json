@@ -1,0 +1,313 @@
+{
+  "version": "2026-12-25.1",
+  "groups": [
+    {
+      "id": "hanzi",
+      "name": "汉字",
+      "sub": "常用汉字",
+      "words": [
+        {
+          "id": "yi1",
+          "text": "一",
+          "audio": "audio/yi1.m4a"
+        },
+        {
+          "id": "er4",
+          "text": "二",
+          "audio": "audio/er4.m4a"
+        },
+        {
+          "id": "san1",
+          "text": "三",
+          "audio": "audio/san1.m4a"
+        },
+        {
+          "id": "shang4",
+          "text": "上",
+          "audio": "audio/shang4.m4a"
+        },
+        {
+          "id": "xia4",
+          "text": "下",
+          "audio": "audio/xia4.m4a"
+        },
+        {
+          "id": "da4",
+          "text": "大",
+          "audio": "audio/da4.m4a"
+        },
+        {
+          "id": "xiao3",
+          "text": "小",
+          "audio": "audio/xiao3.m4a"
+        },
+        {
+          "id": "duo1",
+          "text": "多",
+          "audio": "audio/duo1.m4a"
+        },
+        {
+          "id": "shao3",
+          "text": "少",
+          "audio": "audio/shao3.m4a"
+        },
+        {
+          "id": "ren2",
+          "text": "人",
+          "audio": "audio/ren2.m4a"
+        },
+        {
+          "id": "kou3",
+          "text": "口",
+          "audio": "audio/kou3.m4a"
+        },
+        {
+          "id": "shou3",
+          "text": "手",
+          "audio": "audio/shou3.m4a"
+        },
+        {
+          "id": "mu4",
+          "text": "目",
+          "audio": "audio/mu4.m4a"
+        },
+        {
+          "id": "ri4",
+          "text": "日",
+          "audio": "audio/ri4.m4a"
+        },
+        {
+          "id": "yue4",
+          "text": "月",
+          "audio": "audio/yue4.m4a"
+        },
+        {
+          "id": "shan1",
+          "text": "山",
+          "audio": "audio/shan1.m4a"
+        },
+        {
+          "id": "shui3",
+          "text": "水",
+          "audio": "audio/shui3.m4a"
+        },
+        {
+          "id": "huo3",
+          "text": "火",
+          "audio": "audio/huo3.m4a"
+        },
+        {
+          "id": "tu3",
+          "text": "土",
+          "audio": "audio/tu3.m4a"
+        },
+        {
+          "id": "mu4b",
+          "text": "木",
+          "audio": "audio/mu4b.m4a"
+        },
+        {
+          "id": "tian1",
+          "text": "天",
+          "audio": "audio/tian1.m4a"
+        },
+        {
+          "id": "di4",
+          "text": "地",
+          "audio": "audio/di4.m4a"
+        },
+        {
+          "id": "ni3",
+          "text": "你",
+          "audio": "audio/ni3.m4a"
+        },
+        {
+          "id": "wo3",
+          "text": "我",
+          "audio": "audio/wo3.m4a"
+        },
+        {
+          "id": "ta1",
+          "text": "他",
+          "audio": "audio/ta1.m4a"
+        },
+        {
+          "id": "hao3",
+          "text": "好",
+          "audio": "audio/hao3.m4a"
+        },
+        {
+          "id": "ma1",
+          "text": "妈",
+          "audio": "audio/ma1.m4a"
+        },
+        {
+          "id": "ba4",
+          "text": "爸",
+          "audio": "audio/ba4.m4a"
+        },
+        {
+          "id": "hua1",
+          "text": "花",
+          "audio": "audio/hua1.m4a"
+        },
+        {
+          "id": "niao3",
+          "text": "鸟",
+          "audio": "audio/niao3.m4a"
+        },
+        {
+          "id": "xue3",
+          "text": "雪",
+          "audio": "audio/xue3.m4a"
+        },
+        {
+          "id": "wang4",
+          "text": "旺",
+          "audio": "audio/wang4.m4a"
+        },
+        {
+          "id": "mian4",
+          "text": "面",
+          "audio": "audio/mian4.m4a"
+        },
+        {
+          "id": "ping2",
+          "text": "苹",
+          "audio": "audio/ping2.m4a"
+        },
+        {
+          "id": "wei2",
+          "text": "围",
+          "audio": "audio/wei2.m4a"
+        },
+        {
+          "id": "shi2",
+          "text": "时",
+          "audio": "audio/shi2.m4a"
+        },
+        {
+          "id": "xing4",
+          "text": "杏",
+          "audio": "audio/xing4.m4a"
+        },
+        {
+          "id": "kun4",
+          "text": "困",
+          "audio": "audio/kun4.m4a"
+        },
+        {
+          "id": "yu4",
+          "text": "芋",
+          "audio": "audio/yu4.m4a"
+        },
+        {
+          "id": "bo2",
+          "text": "伯",
+          "audio": "audio/bo2.m4a"
+        }
+      ]
+    },
+    {
+      "id": "gushi",
+      "name": "古诗",
+      "sub": "经典古诗",
+      "words": [
+        {
+          "id": "gs_jingyesi",
+          "text": "静夜思\n床前明月光，疑是地上霜。\n举头望明月，低头思故乡。",
+          "audio": "audio/gs_jingyesi.m4a"
+        },
+        {
+          "id": "gs_yonge",
+          "text": "咏鹅\n鹅，鹅，鹅，曲项向天歌。\n白毛浮绿水，红掌拨清波。",
+          "audio": "audio/gs_yonge.m4a"
+        },
+        {
+          "id": "gs_chunxiao",
+          "text": "春晓\n春眠不觉晓，处处闻啼鸟。\n夜来风雨声，花落知多少。",
+          "audio": "audio/gs_chunxiao.m4a"
+        },
+        {
+          "id": "gs_dengque",
+          "text": "登鹳雀楼\n白日依山尽，黄河入海流。\n欲穷千里目，更上一层楼。",
+          "audio": "audio/gs_dengque.m4a"
+        },
+        {
+          "id": "gs_minnong",
+          "text": "悯农\n锄禾日当午，汗滴禾下土。\n谁知盘中餐，粒粒皆辛苦。",
+          "audio": "audio/gs_minnong.m4a"
+        },
+        {
+          "id": "gs_hua",
+          "text": "画\n远看山有色，近听水无声。\n春去花还在，人来鸟不惊。",
+          "audio": "audio/gs_hua.m4a"
+        }
+      ]
+    },
+    {
+      "id": "yuyan",
+      "name": "寓言故事",
+      "sub": "成语寓言",
+      "words": [
+        {
+          "id": "yy_shouzhu",
+          "text": "守株待兔\n不努力，只想靠运气。",
+          "audio": "audio/yy_shouzhu.m4a"
+        },
+        {
+          "id": "yy_bamiao",
+          "text": "拔苗助长\n做事不能太着急。",
+          "audio": "audio/yy_bamiao.m4a"
+        },
+        {
+          "id": "yy_wangyang",
+          "text": "亡羊补牢\n知错就改，还不算晚。",
+          "audio": "audio/yy_wangyang.m4a"
+        },
+        {
+          "id": "yy_yany",
+          "text": "掩耳盗铃\n自己欺骗自己。",
+          "audio": "audio/yy_yany.m4a"
+        },
+        {
+          "id": "yy_huashe",
+          "text": "画蛇添足\n多此一举，反而不好。",
+          "audio": "audio/yy_huashe.m4a"
+        }
+      ]
+    },
+    {
+      "id": "duanwen",
+      "name": "短文",
+      "sub": "美文朗读",
+      "words": [
+        {
+          "id": "dw_chuntian",
+          "text": "春天来了\n春天来了，小草绿了，花儿开了，燕子从南方飞回来了。",
+          "audio": "audio/dw_chuntian.m4a"
+        },
+        {
+          "id": "dw_xiaochuan",
+          "text": "小小的船\n弯弯的月儿小小的船，小小的船儿两头尖。",
+          "audio": "audio/dw_xiaochuan.m4a"
+        },
+        {
+          "id": "dw_wojia",
+          "text": "我的家\n我有一个幸福的家，爸爸、妈妈和我。",
+          "audio": "audio/dw_wojia.m4a"
+        },
+        {
+          "id": "dw_xiaoyudian",
+          "text": "小雨点\n小雨点，沙沙沙，落在花园里，花儿乐得张嘴巴。",
+          "audio": "audio/dw_xiaoyudian.m4a"
+        },
+        {
+          "id": "dw_zaochen",
+          "text": "早晨\n早晨，太阳升起来了，小鸟在树上唱歌。",
+          "audio": "audio/dw_zaochen.m4a"
+        }
+      ]
+    }
+  ]
+}

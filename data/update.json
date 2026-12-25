@@ -1,0 +1,6 @@
+{
+  "versionCode": 61,
+  "versionName": "2.42",
+  "apkUrl": "EnglishFun.apk",
+  "notes": "计时改为开机起算且打开应用不再重置；孩子停留在本应用里学习时不弹提醒（60秒后再说）；雪的读音换用新音源"
+}

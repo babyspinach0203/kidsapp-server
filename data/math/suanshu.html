@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>算数</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../chinese/style.css">
+<style>
+  .wrap{max-width:none!important}
+  /* 与英语科目页一致的卡片 */
+  .math-grid{flex:1;min-height:0;display:grid;
+    grid-template-columns:repeat(2,1fr);grid-template-rows:1fr;gap:2.4vh 2vw}
+  .math-grid .cat{flex-direction:column;gap:0;font-size:8vh}
+  .math-grid .cat .sub{font-size:3.4vh;font-weight:800;opacity:.92;margin-top:1.4vh}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="math-grid">
+    <a class="cat c1 focusable" href="practice.html?type=nocarry">不进位<span class="sub">20以内 · 不进位/不退位</span></a>
+    <a class="cat c2 focusable" href="practice.html?type=carry">进位<span class="sub">20以内 · 进位/退位</span></a>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!--
+  通用答题游戏页模板（构建期模板，不随资源同步到电视）。
+  用法：python3 tools/gen_page.py game --out data/<模块>/<文件>.html --title ... --bank ...
+  依赖（都在 data/chinese/ 下）：app.js 焦点、fx.js 数学庆祝特效、game.css 样式、game.js 引擎。
+  题库单独放一个 bank.js（window.XXX_BANK = [[分组, 文本, 音频], ...]），
+  避免 file:// 下 fetch JSON 被 CORS 拦截；引擎不重建选项 DOM，遥控器焦点才不会失效。
+  占位符：{{BASE}} {{TITLE}} {{HEADING}} {{TIP}} {{CHEER}} {{BANK_SCRIPT}} {{BANK_VAR}}
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="{{BASE}}math/style.css">
+<link rel="stylesheet" href="{{BASE}}chinese/style.css">
+<link rel="stylesheet" href="{{BASE}}chinese/game.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="gtitle">{{HEADING}}</span>
+    <span class="score" id="score">答对 0 题</span>
+  </div>
+  <div class="game">
+    <div class="listen">
+      <button class="speak focusable" id="replay" type="button">🔊 再听一次</button>
+      <div class="tip" id="tip">{{TIP}}</div>
+    </div>
+    <!-- 4 张静态卡片：换题只改文字，不重建 DOM -->
+    <div class="opts" id="opts">
+      <button class="opt focusable o1" type="button"></button>
+      <button class="opt focusable o2" type="button"></button>
+      <button class="opt focusable o3" type="button"></button>
+      <button class="opt focusable o4" type="button"></button>
+    </div>
+  </div>
+</div>
+<script src="{{BASE}}chinese/app.js"></script>
+<script src="{{BASE}}chinese/fx.js"></script>
+<script src="{{BASE}}chinese/game.js"></script>
+<script src="{{BANK_SCRIPT}}"></script>
+<script>
+  KidsGame.start({
+    bank: {{BANK_VAR}},
+    tip: '{{TIP}}',
+    cheerText: '{{CHEER}}'
+  });
+</script>
+</body>
+</html>

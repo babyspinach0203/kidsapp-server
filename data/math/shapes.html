@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>图形</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap{max-width:none!important;justify-content:center}
+  /* 与英语字母/单词页一致：正方形白卡，不被拉伸成竖条 */
+  .grid-plane,.grid-solid{flex:0 0 auto;align-items:center}
+  .grid-solid{grid-template-columns:repeat(6,1fr)}
+  .shape-card{aspect-ratio:1;width:100%;height:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title center" style="margin-bottom:0">图形</h1>
+  <div class="section-title">平面图形</div>
+  <div class="grid-plane">
+    <a class="shape-card" href="../shapes/square.html"><svg viewBox="0 0 200 200"><rect x="40" y="40" width="120" height="120" rx="8" fill="#FFE082" stroke="#FF7043" stroke-width="8"/></svg><div class="nm">正方形</div></a>
+    <a class="shape-card" href="../shapes/rectangle.html"><svg viewBox="0 0 200 200"><rect x="25" y="55" width="150" height="90" rx="8" fill="#FFE082" stroke="#FF7043" stroke-width="8"/></svg><div class="nm">长方形</div></a>
+    <a class="shape-card" href="../shapes/triangle.html"><svg viewBox="0 0 200 200"><polygon points="100,30 30,165 170,165" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/></svg><div class="nm">三角形</div></a>
+    <a class="shape-card" href="../shapes/circle.html"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="72" fill="#FFE082" stroke="#FF7043" stroke-width="8"/></svg><div class="nm">圆形</div></a>
+    <a class="shape-card" href="../shapes/parallelogram.html"><svg viewBox="0 0 200 200"><polygon points="60,55 175,55 140,145 25,145" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/></svg><div class="nm">平行四边形</div></a>
+    <a class="shape-card" href="../shapes/trapezoid.html"><svg viewBox="0 0 200 200"><polygon points="65,55 135,55 170,145 30,145" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/></svg><div class="nm">梯形</div></a>
+  </div>
+  <div class="section-title">立体图形</div>
+  <div class="grid-solid">
+    <a class="shape-card" href="../shapes/cube.html"><svg viewBox="0 0 200 200"><polygon points="60,80 140,80 180,50 100,50" fill="#FFF3C4" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/><polygon points="140,80 180,50 180,130 140,160" fill="#FFC94D" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/><polygon points="60,80 140,80 140,160 60,160" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/></svg><div class="nm">立方体</div></a>
+    <a class="shape-card" href="../shapes/cuboid.html"><svg viewBox="0 0 200 200"><polygon points="45,95 155,95 190,60 80,60" fill="#FFF3C4" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/><polygon points="155,95 190,60 190,130 155,165" fill="#FFC94D" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/><polygon points="45,95 155,95 155,165 45,165" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/></svg><div class="nm">长方体</div></a>
+    <a class="shape-card" href="../shapes/cylinder.html"><svg viewBox="0 0 200 200"><path d="M45,62 L45,148 A55,18 0 0 0 155,148 L155,62 Z" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/><ellipse cx="100" cy="62" rx="55" ry="18" fill="#FFF3C4" stroke="#FF7043" stroke-width="8"/></svg><div class="nm">圆柱</div></a>
+    <a class="shape-card" href="../shapes/cone.html"><svg viewBox="0 0 200 200"><path d="M100,42 L45,150 A55,16 0 0 0 155,150 Z" fill="#FFE082" stroke="#FF7043" stroke-width="8" stroke-linejoin="round"/><path d="M45,150 A55,16 0 0 1 155,150" fill="none" stroke="#FF7043" stroke-width="6" opacity="0.5"/></svg><div class="nm">圆锥</div></a>
+    <a class="shape-card" href="../shapes/sphere.html"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="72" fill="#FFE082" stroke="#FF7043" stroke-width="8"/><ellipse cx="76" cy="72" rx="24" ry="17" fill="#FFF3C4" opacity="0.95"/></svg><div class="nm">球</div></a>
+  </div>
+</div>
+</body>
+</html>

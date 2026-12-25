@@ -1,0 +1,67 @@
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:2.6vh;flex:1}
+.cat{display:flex;align-items:center;justify-content:center;gap:3vw;text-decoration:none;border-radius:30px;
+  color:#fff;font-size:5vh;font-weight:900;box-shadow:0 16px 34px rgba(60,60,120,.18);transition:transform .14s}
+.cat .em{font-size:7vh;opacity:.9}
+.cat:active{transform:scale(.97)}
+.cat:hover:not(:active){transform:scale(1.02)}
+.cat:focus{outline:none;transform:scale(1.03);box-shadow:0 0 0 6px rgba(91,75,224,.55),0 16px 34px rgba(60,60,120,.3)}
+.cat.c1{background:linear-gradient(135deg,#FFB07A,#FF6F61)}
+.cat.c2{background:linear-gradient(135deg,#7AA8FF,#8E7BFF)}
+.cat.c3{background:linear-gradient(135deg,#7BC67E,#4CAF50)}
+.cat.c4{background:linear-gradient(135deg,#40C4FF,#1E88E5)}
+
+.zi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:1.4vh;flex:1}
+.zi{display:flex;align-items:center;justify-content:center;background:#fff;border-radius:18px;
+  font-size:5.6vh;font-weight:900;color:#3E2C6E;box-shadow:0 8px 18px rgba(60,60,120,.12);
+  border:2px solid rgba(255,255,255,.9);cursor:pointer;transition:transform .1s,background .1s,color .1s}
+.zi:active,.zi.playing{transform:scale(.94);background:linear-gradient(135deg,#8E7BFF,#5B4BE0);color:#fff}
+.zi:hover,.zi:focus,.zi.focused{outline:none;transform:scale(.96);
+  box-shadow:0 0 0 5px rgba(108,92,231,.5),0 10px 22px rgba(60,60,120,.28);
+  background:linear-gradient(135deg,#8E7BFF,#5B4BE0);color:#fff}
+
+.card-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1.8vh;flex:1}
+.poem{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  background:#fff;border-radius:20px;padding:1.2vh 1vw;box-shadow:0 10px 24px rgba(60,60,120,.12);
+  color:#3a3a4d;cursor:pointer;transition:transform .1s,box-shadow .1s}
+.poem .t{font-size:2.9vh;font-weight:900;color:#5B4BE0;margin-bottom:.6vh}
+.poem .b{font-size:2.4vh;line-height:1.5;white-space:pre-line}
+.poem:active,.poem.playing{transform:scale(.97);box-shadow:0 0 0 5px rgba(108,92,231,.5),0 12px 26px rgba(60,60,120,.2)}
+.poem:hover,.poem:focus,.poem.focused{outline:none;transform:scale(1.01);
+  box-shadow:0 0 0 5px rgba(108,92,231,.5),0 12px 26px rgba(60,60,120,.2)}
+
+.zi.playing{background:linear-gradient(135deg,#69F0AE,#00C853)!important;color:#fff!important;transform:scale(.94)}
+.poem.playing{background:#E8F5E9!important;box-shadow:0 0 0 6px rgba(0,200,83,.65),0 12px 26px rgba(60,60,120,.2)!important}
+
+.zi.long{font-size:2.6vh;line-height:1.25;padding:0 .6vw;text-align:center;white-space:normal}
+
+.pinyin-grid{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:16vh;gap:1.4vh;flex:1;align-content:center}
+
+/* 拼音首页：沿用大卡片 2 列样式，入口多时纵向滚动 */
+.grid2scroll{display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:40vh;gap:2.6vh;
+  flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+  /* 四周留出聚焦放大所需空间，否则卡片 scale 后会被 overflow 裁掉 */
+  padding:.9vh 1.1vw 1.4vh .4vw;box-sizing:border-box}
+/* 滚动容器内的卡片放大倍数略收（1.02 而非 1.03），配合 padding 保证不裁切 */
+.grid2scroll .cat:focus,.grid2scroll .cat:hover{transform:scale(1.02)}
+.grid2scroll::-webkit-scrollbar{width:0}
+.cat.c5{background:linear-gradient(135deg,#FFD180,#FF8A65)}
+.cat.c6{background:linear-gradient(135deg,#FF8FB1,#E040FB)}
+
+/* 拼读练习页：4 列，按条目数自动分行 */
+.pindu-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:1.8vh;flex:1;align-content:center}
+.pindu-grid .zi{font-size:2.6vh;line-height:1.25;padding:0 .6vw}
+/* 拼音词语页：4 列 2 行 */
+.ciyu-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:1.8vh;flex:1;align-content:center}
+.ciyu-grid .zi{font-size:2.6vh;line-height:1.25;padding:0 .6vw}
+
+/* 下方还有更多选项时的滚动提示 */
+.scroll-hint{position:fixed;left:50%;bottom:2.2vh;transform:translateX(-50%) translateY(2vh);
+  z-index:20;pointer-events:none;display:flex;align-items:center;gap:.8vw;
+  padding:1.1vh 2.6vw;border-radius:999px;white-space:nowrap;
+  background:linear-gradient(135deg,#8E7BFF,#5B4BE0);color:#fff;
+  font-size:2.5vh;font-weight:800;letter-spacing:.02em;
+  box-shadow:0 10px 28px rgba(91,75,224,.45),0 0 0 3px rgba(255,255,255,.85);
+  opacity:0;transition:opacity .22s,transform .22s}
+.scroll-hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.scroll-hint .arw{font-size:2.1vh;animation:hintBob 1.1s ease-in-out infinite}
+@keyframes hintBob{0%,100%{transform:translateY(-.3vh)}50%{transform:translateY(.5vh)}}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>听音选字母 · 英语游戏</title>
+<link rel="stylesheet" href="../math/style.css">
+<link rel="stylesheet" href="../chinese/style.css">
+<link rel="stylesheet" href="../chinese/game.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="gtitle">听音选字母</span>
+    <span class="score" id="score">答对 0 题</span>
+  </div>
+  <div class="game">
+    <div class="listen">
+      <button class="speak focusable" id="replay" type="button">🔊 再听一次</button>
+      <div class="tip" id="tip">听一听，选出你听到的字母</div>
+    </div>
+    <!-- 4 张静态卡片：换题只改文字，不重建 DOM -->
+    <div class="opts" id="opts">
+      <button class="opt focusable o1" type="button"></button>
+      <button class="opt focusable o2" type="button"></button>
+      <button class="opt focusable o3" type="button"></button>
+      <button class="opt focusable o4" type="button"></button>
+    </div>
+  </div>
+</div>
+<script src="../chinese/app.js"></script>
+<script src="../chinese/fx.js"></script>
+<script src="../chinese/game.js"></script>
+<script src="bank.js"></script>
+<script>
+  KidsGame.start({
+    bank: window.ENGLISH_BANK,
+    tip: '听一听，选出你听到的字母',
+    cheerText: '太棒了！',
+    wrongTip: function (sel, right) { return '答错啦！你选的是 ' + sel; }
+  });
+</script>
+</body>
+</html>
