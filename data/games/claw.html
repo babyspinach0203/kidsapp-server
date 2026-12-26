@@ -26,39 +26,8 @@
         <span class="bulb b5"></span><span class="bulb b6"></span>
       </div>
 
-      <!-- 玻璃箱 -->
+      <!-- 玻璃箱：Three.js canvas 由 claw.js 注入 -->
       <div class="stage" id="stage">
-        <!-- 箱内后壁 -->
-        <div class="backwall"></div>
-
-        <!-- 3D 场景：地面向后倾斜，娃娃/爪子用 translate3d 真实三维定位 -->
-        <div class="world" id="world">
-          <!-- 顶部导轨（横向） -->
-          <div class="rail-x"></div>
-          <!-- 顶部导轨（纵向） -->
-          <div class="rail-z" id="railZ"></div>
-
-          <!-- 缆绳 + 爪子 -->
-          <div class="rope" id="rope"></div>
-          <div class="claw" id="claw">
-            <div class="claw-pivot">
-              <div class="claw-head"></div>
-              <div class="claw-arm l"></div>
-              <div class="claw-arm m"></div>
-              <div class="claw-arm r"></div>
-            </div>
-          </div>
-
-          <!-- 娃娃堆 -->
-          <div class="dolls" id="dolls"></div>
-
-          <!-- 地板 -->
-          <div class="floor"></div>
-        </div>
-
-        <!-- 出货口（固定在舞台前侧，不随 3D 倾斜） -->
-        <div class="chute"><span class="chute-lip"></span></div>
-
         <!-- 玻璃反光 -->
         <div class="glass"></div>
 
@@ -88,6 +57,6 @@
 </div>
 <script src="../chinese/app.js"></script>
 <script src="../chinese/fx.js"></script>
-<script src="claw.js"></script>
+<script type="module" src="claw.js"></script>
 </body>
 </html>

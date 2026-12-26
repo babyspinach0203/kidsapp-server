@@ -1,18 +1,20 @@
-/* 抓娃娃游戏（3D 透视娃娃机版）
-   依赖：chinese/app.js（遥控器焦点）、chinese/fx.js（庆祝特效）、games/claw.css。
+/* 抓娃娃游戏（Three.js 真 3D 版）
+   依赖：chinese/app.js（遥控器焦点）、chinese/fx.js（庆祝特效）、games/claw.css、
+        games/vendor/three.module.js（本地 Three.js，离线可用）。
 
-   坐标系统（真 3D）：
-   - x：水平位置，0~100（百分比，相对舞台宽度）
-   - z：深度，0~1（0 = 最靠后，1 = 最靠前）
-   舞台用 CSS perspective + .world 的 rotateX(52deg) 把箱底做成向后倾斜的地面。
-   娃娃和爪子用 translate3d(x, y, z) 在斜面上真实前后移动 —— 前后不再是缩放，
-   而是在倾斜地面上滑动。娃娃用 rotateX(-52deg) 反向补偿（billboard），
-   让图片始终正对镜头。
+   坐标系统（Three.js 世界坐标，单位 = 场景单位）：
+   - x：水平，-BOX_W/2 ~ +BOX_W/2
+   - y：高度，0 = 箱底，向上为正
+   - z：深度，-BOX_D/2（靠后）~ +BOX_D/2（靠前，靠近镜头）
 
-   判定用二维距离：|dx| 与 |dz| 都要在阈值内才算夹到。
+   娃娃 = 薄板 BoxGeometry，正面贴动物 PNG（TextureLoader），
+   站在箱底，有真实前后位置，近大远小由相机透视自然产生。
+   爪子 = 缆绳 + 爪身 + 3 个爪指（ConeGeometry），抓取时爪指旋转开合。
 
-   爪子摆动：移动时给 pivot 一个角速度，用阻尼弹簧回正，模拟真实娃娃机
-   爪子在缆绳下左右摇晃的惯性。 */
+   抓取流程：下爪 → 夹住 → 上升 → 缓慢横移到出货口上方 → 张开爪子
+            → 娃娃自由落体（抛物线）→ 从机身底部出口滑出 → 计分。 */
+import * as THREE from './vendor/three.module.js';
+
 (function () {
   // 毛绒玩具素材：复用英语学科的动物插画（512×512 透明 PNG）
   var IMG_BASE = '../english/images/';
@@ -31,55 +33,55 @@
     { img: 'fish.png',     name: '小鱼' }
   ];
   var DOLL_COUNT = 9;          // 场上娃娃数量
-  var MOVE_SPEED = 46;         // 摇杆满推时每秒移动的 x 百分比
-  var Z_SPEED = 0.85;          // 摇杆满推时每秒移动的 z 量
-  var GRAB_RANGE_X = 8;        // 水平判定阈值（百分比）
-  var GRAB_RANGE_Z = 0.30;     // 深度判定阈值
-  var DROP_MS = 640;           // 下爪耗时
-  var LIFT_MS = 640;           // 上升耗时
-  var SWING_K = 0.16;          // 摆动弹簧刚度
-  var SWING_DAMP = 0.86;       // 摆动阻尼
-  var SWING_MAX = 26;          // 最大摆角（度）
-  var TILT = 52;               // 地面倾斜角（度），与 CSS 的 rotateX 一致
-  var CHUTE_X = 9;             // 出货口中心 x（百分比）
+
+  // ---- 场景尺寸（世界单位）----
+  var BOX_W = 10;              // 箱子宽（x）
+  var BOX_D = 7;               // 箱子深（z）
+  var BOX_H = 7;               // 箱子高（y）
+  var DOLL_SIZE = 1.5;         // 娃娃边长
+  var DOLL_THICK = 0.22;       // 娃娃厚度
+  var RAIL_Y = BOX_H - 0.35;   // 导轨高度
+  var CHUTE_X = -BOX_W / 2 + 1.1;  // 出货口中心 x（左侧）
+  var CHUTE_Z = BOX_D / 2 - 1.0;   // 出货口中心 z（靠前）
+
+  // ---- 玩法参数 ----
+  var MOVE_SPEED = 4.6;        // 摇杆满推时每秒移动的世界单位
+  var GRAB_RANGE = 1.15;       // 夹取判定半径（世界单位）
+  var DROP_MS = 620;           // 下爪耗时
+  var LIFT_MS = 620;           // 上升耗时
+  var CARRY_MS = 1200;         // 横移到出货口的耗时（缓慢）
+  var OPEN_MS = 320;           // 张开爪子耗时
+  var GRAVITY = 22;            // 自由落体重力加速度（世界单位/s²）
 
   var stage = document.getElementById('stage');
-  var world = document.getElementById('world');
-  var rope = document.getElementById('rope');
-  var claw = document.getElementById('claw');
-  var pivot = claw.querySelector('.claw-pivot');
-  var dollsEl = document.getElementById('dolls');
-  var floorEl = stage.querySelector('.floor');
   var tipEl = document.getElementById('tip');
   var scoreEl = document.getElementById('score');
   var btnDrop = document.getElementById('btnDrop');
   var joystick = document.getElementById('joystick');
   var joyStick = document.getElementById('joyStick');
 
-  var x = 50;                  // 爪子水平位置（百分比）
-  var z = 0.55;                // 爪子深度（0 后 ~ 1 前）
-  var ropeLen = 0;             // 缆绳长度（像素）
-  var busy = false;            // 下爪动画进行中，忽略输入
-  var score = 0;
-  var dolls = [];              // {el, x, z, alive, rot, jitter, name}
-  var RAIL_TOP = 0;            // 导轨距舞台顶部像素
-  var CLAW_H = 0;              // 爪子高度像素
-  var FLOOR_H = 0;             // 地板高度像素
-  var DOLL_BASE = 0;           // 娃娃未缩放时的边长像素（启动时测量）
-  var STAGE_W = 0;             // 舞台宽度像素
-  var STAGE_H = 0;             // 舞台高度像素
-  var DEPTH = 0;               // 地面纵深（像素），z=0→1 对应的 translateZ 范围
+  // ---- Three.js 对象 ----
+  var renderer, scene, camera, canvas;
+  var clawGroup, clawHead, clawArms = [], ropeMesh;
+  var dollGroup;
+  var chuteMesh;
 
-  // 摇杆输入向量（-1~1）
+  // ---- 状态 ----
+  var clawX = 0, clawZ = 0;    // 爪子水平位置（世界坐标）
+  var ropeLen = 0;             // 缆绳长度（世界单位，0 = 收到顶）
+  var clawOpen = 0;            // 爪子张开程度 0（闭合）~ 1（张开）
+  var busy = false;
+  var score = 0;
+  var dolls = [];              // {mesh, x, z, alive, rot, jitter, name, tex}
+  var falling = [];            // 自由落体中的娃娃 {mesh, vx, vy, vz, spin, ...}
+
+  // 摇杆/键盘输入
   var joyX = 0, joyZ = 0;
-  // 键盘输入向量
   var keyX = 0, keyZ = 0;
 
-  // 摆动状态
-  var swingAngle = 0;          // 当前摆角（度）
-  var swingVel = 0;            // 角速度
-  var ropeSwing = 0;           // 缆绳摆动角度（度），由 updateSwing 写入
-  var lastMoveDir = 0;         // 最近一次水平移动方向（用于给摆动加速）
+  // 摆动
+  var swingAngle = 0, swingVel = 0;
+  var SWING_K = 0.16, SWING_DAMP = 0.86, SWING_MAX = 26;
 
   function setTip(text, cls) {
     tipEl.textContent = text;
@@ -87,96 +89,259 @@
   }
   function renderScore() { scoreEl.textContent = '抓到 ' + score + ' 个'; }
 
-  // ---- 3D 坐标换算 ----
-  // x 百分比 → 像素
-  function xPx(xv) { return STAGE_W * xv / 100; }
-  // z（0 后 ~ 1 前）→ translateZ 像素。
-  // 注意：.world 用 rotateX(52deg) 倾斜后，正 Z 在屏幕上更靠上（更远），
-  // 所以「靠后」用正 Z、「靠前」用 0。
-  function zPx(zv) { return (1 - zv) * DEPTH; }
+  // ================= 场景搭建 =================
+  function initThree() {
+    canvas = document.createElement('canvas');
+    canvas.className = 'gl';
+    stage.insertBefore(canvas, stage.firstChild);
 
-  // 爪子位置：translate3d 到 (x, y, z)，再 rotateX(-TILT) 反向补偿让爪子正对镜头
-  function placeClaw() {
-    var px = xPx(x);
-    var py = RAIL_TOP + ropeLen;
-    var pz = zPx(z);
-    claw.style.transform =
-      'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,' + pz.toFixed(1) + 'px)' +
-      ' translateX(-50%) rotateX(' + (-TILT) + 'deg)';
-    rope.style.transform =
-      'translate3d(' + px.toFixed(1) + 'px,0,' + pz.toFixed(1) + 'px)' +
-      ' translateX(-50%) rotate(' + ropeSwing.toFixed(2) + 'deg)';
-    rope.style.height = Math.max(0, ropeLen) + 'px';
-  }
-  function setRope(px) {
-    ropeLen = Math.max(0, px);
-    placeClaw();
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    scene = new THREE.Scene();
+
+    // 相机：从前方偏上俯视箱底，能明显看出前后纵深
+    camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    camera.position.set(0, BOX_H * 0.92, BOX_D * 1.55);
+    camera.lookAt(0, BOX_H * 0.30, 0);
+
+    // ---- 光照 ----
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+
+    var key = new THREE.DirectionalLight(0xffffff, 1.15);
+    key.position.set(-4, 12, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = -BOX_W;
+    key.shadow.camera.right = BOX_W;
+    key.shadow.camera.top = BOX_D;
+    key.shadow.camera.bottom = -BOX_D;
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 40;
+    key.shadow.bias = -0.0012;
+    scene.add(key);
+
+    var fill = new THREE.DirectionalLight(0xbfd4ff, 0.42);
+    fill.position.set(6, 6, -6);
+    scene.add(fill);
+
+    // ---- 箱体 ----
+    buildBox();
+
+    // ---- 爪子 ----
+    buildClaw();
+
+    // ---- 娃娃容器 ----
+    dollGroup = new THREE.Group();
+    scene.add(dollGroup);
   }
 
-  // 娃娃在 3D 场景里的位置：translate3d 到 (x, 地面高度, z)，
-  // 再 rotateX(-TILT) 反向补偿（billboard）让图片正对镜头。
-  // 注意：rotateX 之后的 translate 会被倾斜矩阵压缩（cos52°≈0.62），
-  // 所以这里用像素精确补偿：先 rotateX 扶正，再按娃娃实际高度上移，
-  // 让娃娃底边正好落在地面线上。
-  function dollTransform(d) {
-    var px = xPx(d.x);
-    var pz = zPx(d.z);
-    var groundY = STAGE_H - FLOOR_H;
-    // 实测：rotateX(-TILT) 之后 translate(0,-h) 的屏幕位移 ≈ h（1:1），
-    // 所以直接把娃娃往上抬 DOLL_BASE，让底边落在该 z 的地面线上。
-    return 'translate3d(' + px.toFixed(1) + 'px,' + groundY.toFixed(1) + 'px,' + pz.toFixed(1) + 'px)' +
-      ' rotateX(' + (-TILT) + 'deg)' +
-      ' translate(' + (-DOLL_BASE / 2).toFixed(1) + 'px,' + (-DOLL_BASE).toFixed(1) + 'px)' +
-      ' rotate(' + d.rot.toFixed(1) + 'deg) scale(' + d.jitter.toFixed(3) + ')';
+  function buildBox() {
+    // 底板（娃娃站的地面）
+    var floorMat = new THREE.MeshStandardMaterial({
+      color: 0x8fa8e8, roughness: 0.92, metalness: 0.02
+    });
+    var floor = new THREE.Mesh(new THREE.BoxGeometry(BOX_W, 0.3, BOX_D), floorMat);
+    floor.position.set(0, -0.15, 0);
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // 后壁
+    var backMat = new THREE.MeshStandardMaterial({
+      color: 0x6f86d6, roughness: 0.95, metalness: 0.0,
+      transparent: true, opacity: 0.55, side: THREE.DoubleSide
+    });
+    var back = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W, BOX_H), backMat);
+    back.position.set(0, BOX_H / 2, -BOX_D / 2);
+    scene.add(back);
+
+    // 左右侧壁（半透明玻璃）
+    var sideMat = new THREE.MeshStandardMaterial({
+      color: 0xa8c0ff, roughness: 0.2, metalness: 0.1,
+      transparent: true, opacity: 0.22, side: THREE.DoubleSide
+    });
+    var left = new THREE.Mesh(new THREE.PlaneGeometry(BOX_D, BOX_H), sideMat);
+    left.rotation.y = Math.PI / 2;
+    left.position.set(-BOX_W / 2, BOX_H / 2, 0);
+    scene.add(left);
+
+    var right = new THREE.Mesh(new THREE.PlaneGeometry(BOX_D, BOX_H), sideMat);
+    right.rotation.y = -Math.PI / 2;
+    right.position.set(BOX_W / 2, BOX_H / 2, 0);
+    scene.add(right);
+
+    // 顶部导轨（横向 + 纵向）
+    var railMat = new THREE.MeshStandardMaterial({
+      color: 0x3a4a8a, roughness: 0.5, metalness: 0.6
+    });
+    var railX = new THREE.Mesh(new THREE.BoxGeometry(BOX_W, 0.16, 0.16), railMat);
+    railX.position.set(0, RAIL_Y, 0);
+    scene.add(railX);
+
+    var railZ = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, BOX_D), railMat);
+    railZ.position.set(0, RAIL_Y, 0);
+    scene.add(railZ);
+
+    // 出货口：箱底左侧的洞（深色圆盘 + 亮边）
+    var holeMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1f3a, roughness: 1.0, metalness: 0.0
+    });
+    var hole = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), holeMat);
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.set(CHUTE_X, 0.02, CHUTE_Z);
+    scene.add(hole);
+
+    var rimMat = new THREE.MeshStandardMaterial({
+      color: 0xffd76a, roughness: 0.4, metalness: 0.5,
+      emissive: 0x6a4a00, emissiveIntensity: 0.5
+    });
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 10, 32), rimMat);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(CHUTE_X, 0.05, CHUTE_Z);
+    scene.add(rim);
+    chuteMesh = hole;
   }
 
-  // ---- 生成娃娃：不规整摆放 ----
-  function spawnDolls() {
-    dollsEl.innerHTML = '';
-    dolls = [];
-    var pool = DOLLS.slice();
-    // 打乱
-    for (var i = pool.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+  function buildClaw() {
+    clawGroup = new THREE.Group();
+    scene.add(clawGroup);
+
+    // 缆绳（细圆柱，长度动态调整）
+    var ropeMat = new THREE.MeshStandardMaterial({
+      color: 0xdfe6ff, roughness: 0.6, metalness: 0.3
+    });
+    ropeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 8), ropeMat);
+    ropeMesh.position.y = -0.5;   // 以顶端为原点向下延伸
+    clawGroup.add(ropeMesh);
+
+    // 爪身（倒锥形）
+    var headMat = new THREE.MeshStandardMaterial({
+      color: 0xffc93c, roughness: 0.35, metalness: 0.55
+    });
+    clawHead = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.62, 16), headMat);
+    clawHead.position.y = -0.31;
+    clawHead.castShadow = true;
+    clawGroup.add(clawHead);
+
+    // 3 个爪指（绕 Y 轴 120° 分布）
+    var armMat = new THREE.MeshStandardMaterial({
+      color: 0xffb020, roughness: 0.4, metalness: 0.5
+    });
+    for (var i = 0; i < 3; i++) {
+      var arm = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.72, 8), armMat);
+      arm.castShadow = true;
+      // 用 pivot 包一层，方便绕顶部旋转做开合
+      var pivot = new THREE.Group();
+      pivot.add(arm);
+      arm.position.y = -0.36;
+      // 先绕 Y 定方位，再绕本地 X 轴向外张开（YXZ 顺序保证张开方向正确）
+      pivot.rotation.order = 'YXZ';
+      pivot.rotation.y = (i / 3) * Math.PI * 2;
+      clawGroup.add(pivot);
+      clawArms.push({ pivot: pivot, arm: arm });
     }
+    updateClawVisual();
+  }
+
+  // 爪子视觉：位置 + 缆绳长度 + 爪指开合
+  function updateClawVisual() {
+    if (!clawGroup) return;
+    var topY = RAIL_Y;
+    var clawY = topY - ropeLen;
+    clawGroup.position.set(clawX, clawY, clawZ);
+
+    // 缆绳：从导轨到爪身顶部
+    var len = Math.max(0.001, ropeLen);
+    ropeMesh.scale.y = len;
+    ropeMesh.position.y = len / 2;
+
+    // 爪指开合：张开时向外倾斜
+    var openAngle = clawOpen * 0.62;   // 弧度
+    for (var i = 0; i < clawArms.length; i++) {
+      var a = clawArms[i];
+      // 绕本地 X 轴向外张开（pivot 已绕 Y 旋转到各自方位）
+      a.pivot.rotation.x = -openAngle;
+      a.pivot.position.y = -0.62;
+    }
+  }
+
+  // ================= 娃娃 =================
+  var texLoader = null;
+  var texCache = {};
+
+  function loadTexture(file) {
+    if (texCache[file]) return texCache[file];
+    if (!texLoader) texLoader = new THREE.TextureLoader();
+    var t = texLoader.load(IMG_BASE + file);
+    t.colorSpace = THREE.SRGBColorSpace;
+    texCache[file] = t;
+    return t;
+  }
+
+  function makeDollMesh(item) {
+    var tex = loadTexture(item.img);
+    // 薄板：正面贴图，侧面用纯色
+    var sideMat = new THREE.MeshStandardMaterial({
+      color: 0xf2f4ff, roughness: 0.9, metalness: 0.0
+    });
+    var faceMat = new THREE.MeshStandardMaterial({
+      map: tex, transparent: true, alphaTest: 0.35,
+      roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide
+    });
+    // BoxGeometry 材质顺序：+x, -x, +y, -y, +z, -z
+    var mats = [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat];
+    var mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(DOLL_SIZE, DOLL_SIZE, DOLL_THICK), mats
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    return mesh;
+  }
+
+  function spawnDolls() {
+    // 清掉旧的
+    for (var i = dollGroup.children.length - 1; i >= 0; i--) {
+      dollGroup.remove(dollGroup.children[i]);
+    }
+    dolls = [];
+
+    var pool = DOLLS.slice();
+    for (var k = pool.length - 1; k > 0; k--) {
+      var j = Math.floor(Math.random() * (k + 1));
+      var t = pool[k]; pool[k] = pool[j]; pool[j] = t;
+    }
+
     for (var n = 0; n < DOLL_COUNT; n++) {
       var item = pool[n % pool.length];
-      var el = document.createElement('div');
-      el.className = 'doll';
+      var mesh = makeDollMesh(item);
 
-      // 毛绒玩具本体：图片 + 绒毛质感（CSS 负责）
-      var img = document.createElement('img');
-      img.className = 'doll-img';
-      img.src = IMG_BASE + item.img;
-      img.alt = item.name;
-      img.draggable = false;
-      el.appendChild(img);
+      // 深度：分层抽样，保证有前有后
+      var zv = (n + Math.random()) / DOLL_COUNT;
+      zv = 0.06 + zv * 0.88;
+      var zPos = -BOX_D / 2 + 0.9 + zv * (BOX_D - 1.8);
 
-      // 深度：分层抽样，保证有前有后（不是全挤在中间）
-      var zv = (n + Math.random()) / DOLL_COUNT;   // 0~1 均匀铺开
-      zv = 0.06 + zv * 0.90;
-      // 水平：随机，但避开出货口区域（左侧 18%）
-      var px = 20 + Math.random() * 74;
-      // 随机旋转（-18~18 度），像随手扔进去的
-      var rot = (Math.random() * 36 - 18);
-      // 随机大小抖动（幅度小一点）
+      // 水平：随机，避开出货口区域（左侧）
+      var xPos = -BOX_W / 2 + 1.9 + Math.random() * (BOX_W - 3.4);
+
+      var rot = (Math.random() * 36 - 18) * Math.PI / 180;
       var jitter = 0.94 + Math.random() * 0.12;
 
-      var d = { el: el, x: px, z: zv, alive: true, rot: rot, jitter: jitter, name: item.name };
-      el.style.transform = dollTransform(d);
-      if (zv < 0.4) el.classList.add('far');
-      // 靠后的娃娃层级更低
-      el.style.zIndex = String(Math.round(zv * 100) + 10);
+      mesh.position.set(xPos, DOLL_SIZE / 2 * jitter, zPos);
+      mesh.rotation.y = rot;
+      mesh.scale.setScalar(jitter);
 
-      dollsEl.appendChild(el);
-      dolls.push(d);
+      dollGroup.add(mesh);
+      dolls.push({
+        mesh: mesh, x: xPos, z: zPos, alive: true,
+        rot: rot, jitter: jitter, name: item.name
+      });
     }
   }
 
-  // ---- 摆动：阻尼弹簧 ----
+  // ================= 摆动 =================
   function updateSwing(dt) {
-    // 目标角度 0（垂直），弹簧拉回
     var accel = -SWING_K * swingAngle;
     swingVel += accel * dt * 60;
     swingVel *= Math.pow(SWING_DAMP, dt * 60);
@@ -186,13 +351,11 @@
     if (Math.abs(swingAngle) < 0.05 && Math.abs(swingVel) < 0.05) {
       swingAngle = 0; swingVel = 0;
     }
-    pivot.style.transform = 'rotate(' + swingAngle.toFixed(2) + 'deg)';
-    // 缆绳的 3D 定位由 placeClaw 负责，这里只叠加摆动角度
-    ropeSwing = swingAngle * 0.55;
-    placeClaw();
+    // 摆动作用在爪子上（绕 Z 轴轻微摇晃）
+    if (clawGroup) clawGroup.rotation.z = swingAngle * Math.PI / 180 * 0.5;
   }
 
-  // ---- 主循环 ----
+  // ================= 主循环 =================
   var lastT = 0;
   function tick(now) {
     if (!lastT) lastT = now;
@@ -200,32 +363,63 @@
     lastT = now;
 
     if (!busy) {
-      // 合并摇杆与键盘输入
       var ix = joyX + keyX;
       var iz = joyZ + keyZ;
       if (ix > 1) ix = 1; if (ix < -1) ix = -1;
       if (iz > 1) iz = 1; if (iz < -1) iz = -1;
 
       if (ix !== 0) {
-        var nx = x + ix * MOVE_SPEED * dt;
-        nx = Math.max(8, Math.min(92, nx));
-        var moved = nx - x;
-        x = nx;
-        // 移动时给摆动一个冲量
-        swingVel += moved * 0.9;
-        lastMoveDir = ix > 0 ? 1 : -1;
+        var nx = clawX + ix * MOVE_SPEED * dt;
+        nx = Math.max(-BOX_W / 2 + 0.6, Math.min(BOX_W / 2 - 0.6, nx));
+        var moved = nx - clawX;
+        clawX = nx;
+        swingVel += moved * 2.2;
       }
       if (iz !== 0) {
-        z = Math.max(0.05, Math.min(0.98, z + iz * Z_SPEED * dt));
+        clawZ = Math.max(-BOX_D / 2 + 0.6, Math.min(BOX_D / 2 - 0.6, clawZ + iz * MOVE_SPEED * dt));
       }
-      placeClaw();
+      updateClawVisual();
     }
 
     updateSwing(dt);
+    updateFalling(dt);
+
+    renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
 
-  // ---- 数值补间 ----
+  // ================= 自由落体 =================
+  function updateFalling(dt) {
+    for (var i = falling.length - 1; i >= 0; i--) {
+      var f = falling[i];
+      f.vy -= GRAVITY * dt;
+      f.mesh.position.x += f.vx * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.position.z += f.vz * dt;
+      f.mesh.rotation.x += f.spinX * dt;
+      f.mesh.rotation.z += f.spinZ * dt;
+
+      // 落到底板或掉进出货口
+      if (f.mesh.position.y <= DOLL_SIZE / 2 * f.mesh.scale.x) {
+        var dx = f.mesh.position.x - CHUTE_X;
+        var dz = f.mesh.position.z - CHUTE_Z;
+        var inHole = Math.sqrt(dx * dx + dz * dz) < 1.0;
+        if (inHole) {
+          // 掉进出货口 → 触发出口动画
+          falling.splice(i, 1);
+          onDollInChute(f);
+        } else {
+          // 落在底板上：停下
+          f.mesh.position.y = DOLL_SIZE / 2 * f.mesh.scale.x;
+          f.vy = 0; f.vx = 0; f.vz = 0;
+          f.spinX = 0; f.spinZ = 0;
+          falling.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  // ================= 数值补间 =================
   function animate(setter, from, to, ms, done) {
     var t0 = performance.now();
     function step(now) {
@@ -238,142 +432,152 @@
     requestAnimationFrame(step);
   }
 
-  // ---- 抓取 ----
+  // ================= 抓取 =================
   function grab() {
     if (busy) return;
     busy = true;
     joyX = 0; joyZ = 0; keyX = 0; keyZ = 0;
     resetJoystick();
-    claw.classList.remove('closed');
+    clawOpen = 0;
+    updateClawVisual();
     setTip('下爪啦…');
 
-    // 爪子最多下到「地板顶 - 爪子高度」
-    var maxDrop = Math.max(0, STAGE_H - FLOOR_H - CLAW_H - RAIL_TOP);
+    // 爪子最多下到「箱底 + 一点」
+    var maxDrop = RAIL_Y - 0.9;
 
-    animate(setRope, ropeLen, maxDrop, DROP_MS, function () {
-      claw.classList.add('closed');
-      // 二维判定：找 (x, z) 距离最近的娃娃
+    animate(function (v) { ropeLen = v; updateClawVisual(); }, ropeLen, maxDrop, DROP_MS, function () {
+      // 闭合爪子
+      animate(function (v) { clawOpen = v; updateClawVisual(); }, 0, 0, 1, null);
+      clawOpen = 0;
+      updateClawVisual();
+
+      // 判定：找 (x, z) 距离最近的娃娃
       var best = null, bestScore = 1e9;
-      dolls.forEach(function (d) {
-        if (!d.alive) return;
-        var dx = Math.abs(d.x - x);
-        var dz = Math.abs(d.z - z);
-        if (dx <= GRAB_RANGE_X && dz <= GRAB_RANGE_Z) {
-          var sc = dx / GRAB_RANGE_X + dz / GRAB_RANGE_Z;
-          if (sc < bestScore) { best = d; bestScore = sc; }
+      for (var i = 0; i < dolls.length; i++) {
+        var d = dolls[i];
+        if (!d.alive) continue;
+        var dx = d.x - clawX;
+        var dz = d.z - clawZ;
+        var dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist <= GRAB_RANGE && dist < bestScore) {
+          best = d; bestScore = dist;
         }
-      });
+      }
 
       if (best) {
         best.alive = false;
-        best.el.classList.add('held');
-        // 娃娃挂到爪子上：跟随爪子（用 3D 定位，和爪子同一个坐标系）
-        best.el.style.transition = 'none';
         setTip('夹住啦！', 'good');
+        // 娃娃挂到爪子下方：跟随爪子
+        attachToClaw(best);
       } else {
         setTip('没夹到，再试一次', 'bad');
       }
 
-      // 上升：娃娃跟着爪子一起升到顶部
-      animate(setRope, ropeLen, 0, LIFT_MS, function () {
-        if (!best) {
-          claw.classList.remove('closed');
-          busy = false;
-          return;
-        }
-        // 娃娃挂在爪子下方，随爪子一起横移到出货口上方
-        var el = best.el;
-        el.style.transition = 'transform .55s ease-in-out';
-        // 爪子横移到出货口上方（x → CHUTE_X），z 保持
-        animate(function (v) {
-          x = v;
-          placeClaw();
-          // 娃娃跟着爪子走
-          el.style.transform = heldTransform(best);
-        }, x, CHUTE_X, 550, function () {
-          // 到达出口上方：爪子张开 → 娃娃掉进洞口
-          claw.classList.remove('closed');
-          setTip('放进去啦！', 'good');
-          dropIntoChute(best);
+      // 上升
+      animate(function (v) { ropeLen = v; updateClawVisual(); if (best) followClaw(best); },
+        ropeLen, 0, LIFT_MS, function () {
+          if (!best) {
+            busy = false;
+            setTip('用摇杆移动爪子，按「抓」下爪');
+            return;
+          }
+          // 缓慢横移到出货口上方（x 和 z 都要移到出货口中心）
+          setTip('搬过去…');
+          var fromX = clawX, fromZ = clawZ;
+          animate(function (v) {
+            // v: 0 → 1 的进度
+            clawX = fromX + (CHUTE_X - fromX) * v;
+            clawZ = fromZ + (CHUTE_Z - fromZ) * v;
+            updateClawVisual();
+            followClaw(best);
+          }, 0, 1, CARRY_MS, function () {
+            // 到达出货口上方：张开爪子 → 娃娃自由落体
+            setTip('放进去啦！', 'good');
+            animate(function (v) { clawOpen = v; updateClawVisual(); }, 0, 1, OPEN_MS, function () {
+              releaseDoll(best);
+            });
+          });
         });
-      });
     });
   }
 
-  // 被夹住的娃娃：挂在爪子下方（3D 定位，和爪子同一坐标系）
-  function heldTransform(d) {
-    var px = xPx(x);
-    var pz = zPx(z);
-    var py = RAIL_TOP + ropeLen + CLAW_H * 0.55;
-    return 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,' + pz.toFixed(1) + 'px)' +
-      ' translate(-50%,-50%) rotateX(' + (-TILT) + 'deg)' +
-      ' rotate(' + d.rot.toFixed(1) + 'deg) scale(' + d.jitter.toFixed(3) + ')';
+  // 娃娃挂到爪子上（记录挂载状态）
+  function attachToClaw(d) {
+    d.held = true;
+    followClaw(d);
   }
 
-  // 娃娃掉进洞口 → 从机身底部出口滑出来
-  function dropIntoChute(best) {
-    var el = best.el;
-    // 把娃娃从 3D 场景移到舞台层（不参与倾斜），用 CSS 关键帧做「掉落」
-    var st = stage.getBoundingClientRect();
-    var r = el.getBoundingClientRect();
-    var chute = stage.querySelector('.chute');
-    var cb = chute.getBoundingClientRect();
+  // 让被夹住的娃娃跟随爪子位置
+  function followClaw(d) {
+    if (!d.held) return;
+    var clawY = RAIL_Y - ropeLen;
+    d.mesh.position.set(clawX, clawY - 0.95, clawZ);
+    d.mesh.rotation.y = 0;
+    d.mesh.rotation.x = 0;
+    d.mesh.rotation.z = 0;
+  }
 
-    // 娃娃当前（被爪子夹着）在舞台坐标系里的中心位置
-    var curX = r.left - st.left + r.width / 2;
-    var curY = r.top - st.top + r.height / 2;
+  // 松开爪子 → 娃娃自由落体
+  function releaseDoll(d) {
+    d.held = false;
+    var mesh = d.mesh;
+    // 爪子已停在出货口正上方，娃娃基本垂直落下（只带很小的随机扰动和翻滚）
+    falling.push({
+      mesh: mesh,
+      vx: (Math.random() - 0.5) * 0.18,
+      vy: 0,
+      vz: (Math.random() - 0.5) * 0.18,
+      spinX: (Math.random() - 0.5) * 3,
+      spinZ: (Math.random() - 0.5) * 3,
+      name: d.name
+    });
+  }
 
-    // 洞口中心（舞台坐标）
-    var holeX = cb.left - st.left + cb.width / 2;
-    var holeY = cb.top - st.top + cb.height * 0.35;
+  // 娃娃掉进出货口 → 计分 + 出口动画
+  function onDollInChute(f) {
+    // 娃娃从场景移除，改用 DOM 做出口滑出动画
+    dollGroup.remove(f.mesh);
+    score++; renderScore();
+    if (window.KidsFX) window.KidsFX.celebrate('抓到啦！', function () {}, 1600);
+    setTip('抓到' + f.name + '啦！', 'good');
 
-    // 从 3D 场景摘出来，挂到 stage 上（脱离倾斜坐标系），
-    // 定位在娃娃当前的位置，这样掉落动画从爪子处开始而不是瞬移到洞口。
-    el.style.transition = 'none';
-    el.style.transform = 'none';
-    el.style.left = curX + 'px';
-    el.style.top = curY + 'px';
-    el.classList.remove('held');
-    el.classList.add('drop-doll');
+    // 出口滑出动画（DOM 层，在舞台底部）
+    playChuteOut(f.name);
+
+    setTimeout(function () {
+      busy = false;
+      setTip('用摇杆移动爪子，按「抓」下爪');
+    }, 900);
+  }
+
+  // 出口滑出动画：在舞台底部用 DOM 元素滑出
+  function playChuteOut(name) {
+    var item = null;
+    for (var i = 0; i < DOLLS.length; i++) {
+      if (DOLLS[i].name === name) { item = DOLLS[i]; break; }
+    }
+    if (!item) return;
+    var el = document.createElement('div');
+    el.className = 'drop-doll';
+    var img = document.createElement('img');
+    img.className = 'doll-img';
+    img.src = IMG_BASE + item.img;
+    img.alt = name;
+    el.appendChild(img);
+    // 定位在舞台左下（出货口下方）
+    el.style.left = '12%';
+    el.style.top = '78%';
     stage.appendChild(el);
-
-    // ① 掉进洞口：先横移到洞口上方，再落下（用 inline transition 精确控制）
-    el.style.transition = 'left .3s ease-in-out, top .3s ease-in-out';
-    void el.offsetWidth;
-    el.style.left = holeX + 'px';
-    el.style.top = holeY + 'px';
-
+    el.style.animation = 'dollOut .55s cubic-bezier(.2,.9,.3,1.2) forwards';
     setTimeout(function () {
-      // ② 掉进洞口：CSS 关键帧 dollFall（下落 + 缩小 + 旋转 + 淡出）
-      el.style.transition = 'none';
-      el.style.animation = 'dollFall .46s ease-in forwards';
-    }, 320);
-
-    setTimeout(function () {
-      // ③ 从出口滑出来：CSS 关键帧 dollOut（从洞口下方冒出，滚到机身底部）
-      el.style.animation = 'dollOut .55s cubic-bezier(.2,.9,.3,1.2) forwards';
-
-      // 计分 + 庆祝
-      score++; renderScore();
-      if (window.KidsFX) window.KidsFX.celebrate('抓到啦！', function () {}, 1600);
-      setTip('抓到' + best.name + '啦！', 'good');
-
-      setTimeout(function () {
-        // 娃娃淡出，恢复可操作
-        el.style.transition = 'opacity .35s';
-        el.style.opacity = '0';
-        setTimeout(function () {
-          el.remove();
-          busy = false;
-          setTip('用摇杆移动爪子，按「抓」下爪');
-        }, 380);
-      }, 700);
-    }, 320 + 460);
+      el.style.transition = 'opacity .35s';
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 380);
+    }, 700);
   }
 
-  // ---- 摇杆 ----
+  // ================= 摇杆 =================
   var joyActive = false, joyId = null;
-  var JOY_R = 0;   // 摇杆可移动半径（像素）
 
   function resetJoystick() {
     joyStick.style.transform = 'translate(-50%,-50%)';
@@ -389,9 +593,7 @@
     var dist = Math.sqrt(dx * dx + dy * dy);
     var maxR = rect.width * 0.32;
     if (dist > maxR) { dx = dx / dist * maxR; dy = dy / dist * maxR; dist = maxR; }
-    // 摇杆视觉位置
     joyStick.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px))';
-    // 归一化输入：右 = +x，上 = 前（z 增大）
     joyX = dx / maxR;
     joyZ = -dy / maxR;
   }
@@ -423,7 +625,7 @@
     if (joyActive && e.pointerId === joyId) { joyActive = false; joyId = null; resetJoystick(); }
   });
 
-  // ---- 键盘（遥控器方向键）----
+  // ================= 键盘（遥控器方向键）=================
   window.addEventListener('keydown', function (e) {
     var k = e.key || '', kc = e.keyCode || 0;
     if (k === 'ArrowLeft' || kc === 37) {
@@ -448,36 +650,22 @@
 
   btnDrop.addEventListener('click', grab);
 
-  // ---- 启动 ----
-  function measure() {
-    STAGE_W = stage.clientWidth;
-    STAGE_H = stage.clientHeight;
-    RAIL_TOP = stage.querySelector('.rail-x').offsetTop;
-    CLAW_H = claw.offsetHeight;
-    FLOOR_H = floorEl.offsetHeight;
-    // 地面纵深：倾斜地面在 Z 轴上的范围。
-    // 实测：translateZ 每增加 1px，娃娃底边在屏幕上上移约 0.7px。
-    // 取舞台高的 0.30 倍，纵深落差约 96px —— 前后层次明显但不至于「悬空」。
-    DEPTH = Math.round(STAGE_H * 0.30);
-    // 娃娃未缩放边长：临时放一个探针元素量一下（.doll 的尺寸由 CSS 决定）
-    var probe = document.createElement('div');
-    probe.className = 'doll';
-    probe.style.visibility = 'hidden';
-    probe.style.left = '-9999px';
-    var pimg = document.createElement('img');
-    pimg.className = 'doll-img';
-    pimg.src = IMG_BASE + DOLLS[0].img;
-    probe.appendChild(pimg);
-    dollsEl.appendChild(probe);
-    DOLL_BASE = probe.offsetHeight || Math.round(STAGE_H * 0.16);
-    probe.remove();
+  // ================= 尺寸 =================
+  function resize() {
+    var w = stage.clientWidth;
+    var h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
   }
 
+  // ================= 启动 =================
   function boot() {
-    measure();
+    initThree();
+    resize();
     spawnDolls();
-    placeClaw();
-    setRope(0);
+    updateClawVisual();
     renderScore();
     setTip('用摇杆移动爪子，按「抓」下爪');
     if (window.KidsFocus) {
@@ -488,15 +676,42 @@
     requestAnimationFrame(tick);
   }
 
-  // 窗口尺寸变化后重算娃娃位置
-  window.addEventListener('resize', function () {
-    if (busy) return;
-    measure();
-    dolls.forEach(function (d) {
-      if (d.alive) d.el.style.transform = dollTransform(d);
-    });
-    placeClaw();
-  });
+  window.addEventListener('resize', resize);
+
+  // 调试钩子（自动化测试用；不影响正常玩法）
+  window.__claw = {
+    state: function () {
+      return {
+        clawX: clawX, clawZ: clawZ, ropeLen: ropeLen, clawOpen: clawOpen,
+        busy: busy, score: score,
+        dolls: dolls.map(function (d) { return { x: d.x, z: d.z, alive: d.alive, name: d.name }; }),
+        falling: falling.length
+      };
+    },
+    // 把爪子直接放到某个娃娃正上方（测试用）
+    aimAt: function (i) {
+      var d = dolls[i];
+      if (!d) return false;
+      clawX = d.x; clawZ = d.z;
+      updateClawVisual();
+      return true;
+    },
+    // 爪指尖端相对爪心的水平距离（测试开合方向用）
+    armSpread: function () {
+      var out = [];
+      for (var i = 0; i < clawArms.length; i++) {
+        var a = clawArms[i];
+        a.pivot.updateMatrixWorld(true);
+        var tip = new THREE.Vector3(0, -0.72, 0);
+        tip.applyMatrix4(a.pivot.matrixWorld);
+        var cx = clawGroup.position.x, cz = clawGroup.position.z;
+        out.push(Math.sqrt(Math.pow(tip.x - cx, 2) + Math.pow(tip.z - cz, 2)));
+      }
+      return out;
+    },
+    setOpen: function (v) { clawOpen = v; updateClawVisual(); },
+    grab: grab
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
