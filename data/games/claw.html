@@ -30,28 +30,33 @@
       <div class="stage" id="stage">
         <!-- 箱内后壁 -->
         <div class="backwall"></div>
-        <!-- 顶部导轨（横向） -->
-        <div class="rail-x"></div>
-        <!-- 顶部导轨（纵向，伪3D） -->
-        <div class="rail-z" id="railZ"></div>
 
-        <!-- 缆绳 + 爪子 -->
-        <div class="rope" id="rope"></div>
-        <div class="claw" id="claw">
-          <div class="claw-pivot">
-            <div class="claw-head"></div>
-            <div class="claw-arm l"></div>
-            <div class="claw-arm m"></div>
-            <div class="claw-arm r"></div>
+        <!-- 3D 场景：地面向后倾斜，娃娃/爪子用 translate3d 真实三维定位 -->
+        <div class="world" id="world">
+          <!-- 顶部导轨（横向） -->
+          <div class="rail-x"></div>
+          <!-- 顶部导轨（纵向） -->
+          <div class="rail-z" id="railZ"></div>
+
+          <!-- 缆绳 + 爪子 -->
+          <div class="rope" id="rope"></div>
+          <div class="claw" id="claw">
+            <div class="claw-pivot">
+              <div class="claw-head"></div>
+              <div class="claw-arm l"></div>
+              <div class="claw-arm m"></div>
+              <div class="claw-arm r"></div>
+            </div>
           </div>
+
+          <!-- 娃娃堆 -->
+          <div class="dolls" id="dolls"></div>
+
+          <!-- 地板 -->
+          <div class="floor"></div>
         </div>
 
-        <!-- 娃娃堆 -->
-        <div class="dolls" id="dolls"></div>
-
-        <!-- 地板 -->
-        <div class="floor"></div>
-        <!-- 出货口 -->
+        <!-- 出货口（固定在舞台前侧，不随 3D 倾斜） -->
         <div class="chute"><span class="chute-lip"></span></div>
 
         <!-- 玻璃反光 -->
@@ -67,17 +72,17 @@
       </div>
     </div>
 
-    <!-- 控制区：摇杆 + 抓按钮 -->
+    <!-- 控制区：抓按钮在左，摇杆在右 -->
     <div class="ctrl">
+      <button class="btn go focusable" id="btnDrop" type="button">抓！</button>
       <div class="joystick" id="joystick">
         <div class="joy-ring"></div>
         <div class="joy-stick" id="joyStick"></div>
-        <span class="joy-label jl-up">前</span>
-        <span class="joy-label jl-down">后</span>
+        <span class="joy-label jl-up">里</span>
+        <span class="joy-label jl-down">外</span>
         <span class="joy-label jl-left">左</span>
         <span class="joy-label jl-right">右</span>
       </div>
-      <button class="btn go focusable" id="btnDrop" type="button">抓！</button>
     </div>
   </div>
 </div>

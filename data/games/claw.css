@@ -37,7 +37,14 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
 
 /* ---------- 玻璃箱 ---------- */
 .stage{position:relative;flex:1;min-height:0;overflow:hidden;
-  background:linear-gradient(180deg,#EAF4FF 0%,#D3E4FF 55%,#BFD6FF 100%)}
+  background:linear-gradient(180deg,#EAF4FF 0%,#D3E4FF 55%,#BFD6FF 100%);
+  /* 3D 透视：镜头在舞台前方，向下俯视箱内地面 */
+  perspective:900px;perspective-origin:50% 42%}
+
+/* 3D 场景：地面向后倾斜（rotateX 正值 = 上边往后倒），
+   娃娃/爪子用 translate3d 在斜面上真实前后移动。 */
+.world{position:absolute;inset:0;transform-style:preserve-3d;
+  transform:rotateX(52deg);transform-origin:50% 100%}
 
 /* 箱内后壁（带网格，增强纵深） */
 .backwall{position:absolute;inset:0;
@@ -47,23 +54,25 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
     linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 40%);
   opacity:.75}
 
-/* 横向导轨 */
+/* 横向导轨：在 3D 场景里，位于箱顶（translateZ 靠后） */
 .rail-x{position:absolute;left:0;top:2.6vh;width:100%;height:1.1vh;border-radius:999px;
   background:linear-gradient(180deg,#E3EAF7,#8E9BC4 60%,#6C7BA8);
   box-shadow:0 3px 8px rgba(40,30,90,.3);z-index:3}
-/* 纵向导轨（伪3D：从后往前变宽，用透视梯形模拟） */
-.rail-z{position:absolute;left:50%;top:2.6vh;width:26vh;height:1.1vh;transform:translateX(-50%);
+/* 纵向导轨：沿 Z 轴延伸（从后到前） */
+.rail-z{position:absolute;left:50%;top:2.6vh;width:26vh;height:1.1vh;
+  transform:translateX(-50%) translateZ(0);
   border-radius:999px;background:linear-gradient(180deg,#D8E1F2,#7E8DB8);
   box-shadow:0 3px 8px rgba(40,30,90,.22);opacity:.85;z-index:2}
 
-/* 缆绳：从导轨垂下，长度由 JS 控制 */
-.rope{position:absolute;top:3.7vh;width:.55vh;height:0;border-radius:999px;z-index:4;
+/* 缆绳：从导轨垂下，长度由 JS 控制（translate3d 定位到 x/z） */
+.rope{position:absolute;top:3.7vh;left:0;width:.55vh;height:0;border-radius:999px;z-index:4;
   background:linear-gradient(180deg,#A9B6D8,#5C6AA0);
-  transform:translateX(-50%);transform-origin:50% 0;will-change:transform}
+  transform-origin:50% 0;will-change:transform}
 
-/* 爪子：整体挂在缆绳末端，pivot 负责摆动 */
-.claw{position:absolute;top:3.7vh;width:11vh;height:11vh;z-index:5;
-  transform:translateX(-50%);will-change:transform}
+/* 爪子：整体挂在缆绳末端，pivot 负责摆动。
+   用 translate3d 定位到 (x, y, z)，并 rotateX(-52deg) 反向补偿让爪子正对镜头。 */
+.claw{position:absolute;top:3.7vh;left:0;width:11vh;height:11vh;z-index:5;
+  will-change:transform}
 .claw-pivot{position:absolute;inset:0;transform-origin:50% 0;will-change:transform}
 .claw-head{position:absolute;left:50%;top:0;width:5.4vh;height:3.6vh;transform:translateX(-50%);
   border-radius:1.4vh 1.4vh 1.8vh 1.8vh;
@@ -86,10 +95,10 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
 .claw.closed .claw-arm.r{transform:rotate(8deg)}
 
 /* ---------- 娃娃（毛绒玩具） ---------- */
-.dolls{position:absolute;inset:0;z-index:2}
-/* 娃娃：left/top 由 JS 定位，scale 表示深度（越小越靠后）。
+.dolls{position:absolute;inset:0;z-index:2;transform-style:preserve-3d}
+/* 娃娃：translate3d 定位在倾斜地面上，rotateX(-52deg) 反向补偿让图片正对镜头。
    尺寸由 --doll-size 决定，JS 会测量它作为 DOLL_BASE。 */
-.doll{position:absolute;width:var(--doll-size,11vh);height:var(--doll-size,11vh);
+.doll{position:absolute;left:0;top:0;width:var(--doll-size,11vh);height:var(--doll-size,11vh);
   will-change:transform;
   /* 毛绒质感：柔和投影 + 轻微外发光，像被灯箱照着的绒布 */
   filter:drop-shadow(0 0.7vh 1.1vh rgba(40,30,90,.34))
@@ -110,7 +119,7 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
 .doll.held{filter:drop-shadow(0 0 1.6vh rgba(255,214,0,.95))
                   drop-shadow(0 0.7vh 1.1vh rgba(40,30,90,.3))}
 
-/* ---------- 地板 ---------- */
+/* ---------- 地板（3D 场景内的箱底） ---------- */
 .floor{position:absolute;left:0;bottom:0;width:100%;height:7vh;z-index:1;
   background:linear-gradient(180deg,#A8BEEA 0%,#7E97CE 45%,#5F79B4 100%);
   box-shadow:inset 0 8px 16px rgba(255,255,255,.4),inset 0 -6px 12px rgba(30,20,70,.25)}
@@ -125,6 +134,26 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
 .chute-lip{position:absolute;left:-6%;top:-1.2vh;width:112%;height:1.6vh;border-radius:999px;
   background:linear-gradient(180deg,#FFE082,#FFB300);
   box-shadow:0 3px 8px rgba(40,30,90,.35)}
+
+/* ---------- 掉出来的娃娃（出口动画） ---------- */
+/* 娃娃从洞口掉出后，在机身底部滑出来。定位在 .stage 上，不参与 3D 倾斜。 */
+.drop-doll{position:absolute;z-index:8;pointer-events:none;
+  width:var(--doll-size,11vh);height:var(--doll-size,11vh);
+  will-change:transform,opacity}
+.drop-doll .doll-img{width:100%;height:100%;object-fit:contain;display:block;
+  filter:drop-shadow(0 0.6vh 1vh rgba(40,30,90,.4))}
+/* 掉进洞口：下落 + 缩小 + 旋转 */
+@keyframes dollFall{
+  0%{transform:translate(-50%,-50%) scale(1) rotate(0deg);opacity:1}
+  70%{transform:translate(-50%,-50%) translateY(7vh) scale(.55) rotate(140deg);opacity:1}
+  100%{transform:translate(-50%,-50%) translateY(9vh) scale(.3) rotate(200deg);opacity:0}
+}
+/* 从出口滑出来：从洞口下方冒出，滚到机身底部 */
+@keyframes dollOut{
+  0%{transform:translate(-50%,-50%) scale(.35) rotate(-20deg);opacity:0}
+  25%{opacity:1}
+  100%{transform:translate(-50%,-50%) translateY(4.5vh) scale(.8) rotate(12deg);opacity:1}
+}
 
 /* ---------- 玻璃反光 ---------- */
 .glass{position:absolute;inset:0;pointer-events:none;z-index:7;
@@ -156,8 +185,8 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
   background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,.1));
   box-shadow:inset 0 2px 6px rgba(0,0,0,.3)}
 
-/* ---------- 控制区 ---------- */
-.ctrl{flex:0 0 17vh;display:flex;align-items:center;justify-content:center;gap:5vw;
+/* ---------- 控制区：抓按钮在左，摇杆在右 ---------- */
+.ctrl{flex:0 0 17vh;display:flex;align-items:center;justify-content:flex-end;gap:5vw;
   padding:1vh 1.8vw;box-sizing:border-box}
 
 /* 摇杆 */
