@@ -10,7 +10,9 @@
   html,body{height:100%;margin:0;overflow:hidden}
   .wrap{height:100vh;box-sizing:border-box;display:flex;flex-direction:column;
     padding:2vh 2.4vw;max-width:none}
-  .grid2{gap:2.4vh}
+  /* 5 个入口：3 列 × 2 行，最后一格留空 */
+  .grid2{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:2.4vh}
+  .cat.c5{background:linear-gradient(135deg,#FFD180,#FF8A65)}
 </style>
 </head>
 <body>
@@ -20,6 +22,7 @@
     <a class="cat c2 focusable" href="../math/practice.html">算数练习</a>
     <a class="cat c4 focusable" href="../english/game.html">听音选字母</a>
     <a class="cat c1 focusable" href="../chinese/game.html">听音选汉字</a>
+    <a class="cat c5 focusable" href="claw.html">抓娃娃</a>
   </div>
 </div>
 <script src="../chinese/app.js"></script>

@@ -251,6 +251,7 @@ def _manifest_for_legacy(ip, version, files, meta):
             full = False
         payload = _files_payload(meta, changed_paths)
         if pending and pending.get("target") == version:
+            # 同一目标版本的重试：只补发还没下载到的文件。
             need = set(pending.get("need") or [])
             if not need:
                 rec["baseline"] = version
@@ -259,9 +260,11 @@ def _manifest_for_legacy(ip, version, files, meta):
                 pending["ts"] = now
                 payload = [f for f in payload if f["path"] in need]
         elif not payload:
+            # 没有需要下载的文件（含「只删除了文件」的情况）：直接推进基线。
             rec["baseline"] = version
             rec["pending"] = None
         else:
+            # 首次同步 / 版本已变化：以当前基线重新计算，并记录新的待下载目标。
             rec["pending"] = {"target": version,
                               "need": list(changed_paths), "ts": now}
         _save_state_locked()
@@ -288,7 +291,8 @@ def note_download(ip, rel):
         if not need:
             rec["baseline"] = pending.get("target")
             rec["pending"] = None
-            _save_state_locked()
+        # 每下载一个文件就落盘：服务重启后不会丢掉已完成的进度。
+        _save_state_locked()
 
 
 def web_manifest(since=None, client_ip=None):
@@ -333,6 +337,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._send_text(200, "ok")
         elif path in ("/api/reload", "/api/reload/"):
             refresh_cache()
+            # 不带 client_ip：reload 只负责刷新缓存并返回全量清单，
+            # 不能把调用方的同步基线/待下载状态推进掉。
             self._send_json(200, json.dumps(web_manifest(), ensure_ascii=False).encode("utf-8"))
         else:
             self._serve_static(path, head_only=False)
