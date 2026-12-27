@@ -10,28 +10,16 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="bar">
-    <span class="gtitle">抓娃娃</span>
-    <span class="score" id="score">抓到 0 个</span>
-  </div>
-
   <div class="game">
     <!-- 娃娃机机身 -->
     <div class="cabinet">
-      <!-- 顶部灯箱招牌 -->
-      <div class="marquee">
-        <span class="marquee-txt">抓 娃 娃</span>
-        <span class="bulb b1"></span><span class="bulb b2"></span>
-        <span class="bulb b3"></span><span class="bulb b4"></span>
-        <span class="bulb b5"></span><span class="bulb b6"></span>
-      </div>
-
       <!-- 玻璃箱：Three.js canvas 由 claw.js 注入 -->
       <div class="stage" id="stage">
         <!-- 玻璃反光 -->
         <div class="glass"></div>
 
-        <div class="tip" id="tip">用摇杆移动爪子，按「抓」下爪</div>
+        <!-- 左侧边框窄条：上下滑动切换视角 -->
+        <div class="view-strip" id="viewStrip" aria-hidden="true"></div>
       </div>
 
       <!-- 机身底座 -->
@@ -41,16 +29,15 @@
       </div>
     </div>
 
-    <!-- 控制区：抓按钮在左，摇杆在右 -->
+    <!-- 控制区：摇杆靠最右侧，圆形「抓」按钮紧挨摇杆左侧，最左侧显示已抓到的数量 -->
     <div class="ctrl">
-      <button class="btn go focusable" id="btnDrop" type="button">抓！</button>
-      <div class="joystick" id="joystick">
+      <div class="score" id="score">抓到 0 个</div>
+      <div class="grab-btn focusable" id="grabBtn" tabindex="0" role="button" aria-label="抓取">
+        <span class="grab-btn-label">抓</span>
+      </div>
+      <div class="joystick focusable" id="joystick" tabindex="0" role="button" aria-label="摇杆：拖动移动爪子">
         <div class="joy-ring"></div>
         <div class="joy-stick" id="joyStick"></div>
-        <span class="joy-label jl-up">里</span>
-        <span class="joy-label jl-down">外</span>
-        <span class="joy-label jl-left">左</span>
-        <span class="joy-label jl-right">右</span>
       </div>
     </div>
   </div>
