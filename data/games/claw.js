@@ -70,6 +70,11 @@ import * as THREE from './vendor/three.module.js';
   var chuteMesh;
   var marker;
 
+  // 四面墙的贴花材质（装饰模式要替换它们的 map）
+  var wallDecalMats = { back: null, left: null, right: null, front: null };
+  // 每面墙的默认贴花纹理（用户清空自定义后回退到它）
+  var wallDefaultTex = { back: null, left: null, right: null, front: null };
+
   // ---- 状态 ----
   var clawX = 0, clawZ = 0;    // 爪子水平位置（世界坐标）
   var ropeLen = 0;             // 缆绳长度（世界单位，0 = 收到顶）
@@ -408,6 +413,8 @@ import * as THREE from './vendor/three.module.js';
     var backDecal = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W, BOX_H), backDecalMat);
     backDecal.position.set(0, BOX_H / 2, -BOX_D / 2 + 0.02);
     scene.add(backDecal);
+    wallDecalMats.back = backDecalMat;
+    wallDefaultTex.back = decalTex;
 
     // 左右侧壁（半透明玻璃）
     var sideMat = new THREE.MeshStandardMaterial({
@@ -433,11 +440,15 @@ import * as THREE from './vendor/three.module.js';
     leftDecal.rotation.y = Math.PI / 2;
     leftDecal.position.set(-BOX_W / 2 + 0.02, BOX_H / 2, 0);
     scene.add(leftDecal);
+    wallDecalMats.left = sideDecalMat;
+    wallDefaultTex.left = decalTex;
 
     var rightDecal = new THREE.Mesh(new THREE.PlaneGeometry(BOX_D, BOX_H), sideDecalMat);
     rightDecal.rotation.y = -Math.PI / 2;
     rightDecal.position.set(BOX_W / 2 - 0.02, BOX_H / 2, 0);
     scene.add(rightDecal);
+    wallDecalMats.right = sideDecalMat;
+    wallDefaultTex.right = decalTex;
 
     // 正面墙（靠镜头那一面）：点点 / 圆圈 / 爱心，随机布局随机颜色
     var frontDecalMat = new THREE.MeshBasicMaterial({
@@ -447,6 +458,8 @@ import * as THREE from './vendor/three.module.js';
     var frontDecal = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W, BOX_H), frontDecalMat);
     frontDecal.position.set(0, BOX_H / 2, BOX_D / 2 - 0.02);
     scene.add(frontDecal);
+    wallDecalMats.front = frontDecalMat;
+    wallDefaultTex.front = frontDecalMat.map;
 
     // 顶部导轨已移除（原来是一横一纵两根深色方条，俯视时像个黑色十字）
 
@@ -754,7 +767,7 @@ import * as THREE from './vendor/three.module.js';
 
   // ================= 抓取 =================
   function grab() {
-    if (busy) return;
+    if (busy || decorActive) return;
     busy = true;
     joyX = 0; joyZ = 0; keyX = 0; keyZ = 0;
     resetJoystick();
@@ -936,7 +949,7 @@ import * as THREE from './vendor/three.module.js';
   }
 
   function joyStart(e) {
-    if (busy) return;
+    if (busy || decorActive) return;
     joyActive = true;
     joyId = e.pointerId;
     try { joystick.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1000,6 +1013,7 @@ import * as THREE from './vendor/three.module.js';
   // 这样遥控器就能从摇杆走出去、到达顶部原生按钮。
   // 焦点一旦不在摇杆上，本函数直接 return，方向键完全交给 app.js。
   window.addEventListener('keydown', function (e) {
+    if (decorActive) return;
     if (document.activeElement !== joystick) return;
     var k = e.key || '', kc = e.keyCode || 0;
     if (k === 'ArrowLeft' || kc === 37) {
@@ -1058,6 +1072,260 @@ import * as THREE from './vendor/three.module.js';
     });
   }
 
+  // ================= 装饰模式 =================
+  // 需求：先选一面墙 → 可清空 → 在墙上点格子涂色（星星/圆圈/点点/爱心）。
+  // 数据存 localStorage，刷新后保留；每面墙独立。
+  var DECOR_KEY = 'kidsapp.claw.decor.v1';
+  var DECOR_PALETTE = ['#FF7BAC', '#FFD166', '#7BD3FF', '#B388FF', '#7BE0A8', '#FF9F6B', '#FF6B9D', '#66D9E8'];
+  var DECOR_SHAPES = ['star', 'ring', 'dot', 'heart'];
+  // 每面墙的网格：cols × rows，每格一个形状（形状由格子索引固定，颜色由用户填）
+  var DECOR_GRID = { cols: 8, rows: 6 };
+  // 每面墙的宽高比（用于把网格映射到纹理画布）
+  var WALL_ASPECT = {
+    back:  BOX_W / BOX_H,   // 10 : 7
+    front: BOX_W / BOX_H,
+    left:  BOX_D / BOX_H,   // 7 : 7
+    right: BOX_D / BOX_H
+  };
+  var decorPanel = document.getElementById('decorPanel');
+  var decorBtn = document.getElementById('decorBtn');
+  var decorClose = document.getElementById('decorClose');
+  var decorWallsEl = document.getElementById('decorWalls');
+  var decorPaletteEl = document.getElementById('decorPalette');
+  var decorClear = document.getElementById('decorClear');
+  var decorHint = document.getElementById('decorHint');
+  var decorGridEl = null;      // 舞台上的可点击网格层
+  var decorActive = false;     // 是否处于装饰模式
+  var decorWall = null;        // 当前选中的墙：'back' | 'left' | 'right' | 'front' | null
+  var decorColor = DECOR_PALETTE[0];
+  var decorData = loadDecor(); // { back: {cellIndex: color}, ... }
+
+  function loadDecor() {
+    var out = { back: {}, left: {}, right: {}, front: {} };
+    try {
+      var raw = localStorage.getItem(DECOR_KEY);
+      if (!raw) return out;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        for (var w in out) {
+          if (parsed[w] && typeof parsed[w] === 'object') out[w] = parsed[w];
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+  function saveDecor() {
+    try { localStorage.setItem(DECOR_KEY, JSON.stringify(decorData)); } catch (e) {}
+  }
+
+  // 格子索引 → 形状（固定，保证同一格永远是同一种形状）
+  function cellShape(wall, idx) {
+    var seed = 0;
+    for (var i = 0; i < wall.length; i++) seed = (seed * 31 + wall.charCodeAt(i)) | 0;
+    return DECOR_SHAPES[Math.abs(seed + idx * 7) % DECOR_SHAPES.length];
+  }
+
+  // 把某面墙的自定义数据画成纹理（透明底 + 彩色形状）
+  function makeDecorTexture(wall) {
+    var aspect = WALL_ASPECT[wall] || 1;
+    var H = 512;
+    var W = Math.round(H * aspect);
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+
+    var cols = DECOR_GRID.cols, rows = DECOR_GRID.rows;
+    var cw = W / cols, ch = H / rows;
+    var data = decorData[wall] || {};
+
+    function star(cx, cy, r, color) {
+      g.save(); g.translate(cx, cy);
+      g.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var rr = (i % 2 === 0) ? r : r * 0.45;
+        var a = -Math.PI / 2 + i * Math.PI / 5;
+        var x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.closePath(); g.fillStyle = color; g.fill(); g.restore();
+    }
+    function heart(cx, cy, r, color) {
+      g.save(); g.translate(cx, cy);
+      g.beginPath();
+      g.moveTo(0, r * 0.75);
+      g.bezierCurveTo(-r * 1.5, -r * 0.35, -r * 0.5, -r * 1.25, 0, -r * 0.45);
+      g.bezierCurveTo(r * 0.5, -r * 1.25, r * 1.5, -r * 0.35, 0, r * 0.75);
+      g.closePath(); g.fillStyle = color; g.fill(); g.restore();
+    }
+    function dot(cx, cy, r, color) {
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fillStyle = color; g.fill();
+    }
+    function ring(cx, cy, r, color) {
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.strokeStyle = color; g.lineWidth = Math.max(2, r * 0.26); g.stroke();
+    }
+
+    for (var idx = 0; idx < cols * rows; idx++) {
+      var color = data[idx];
+      if (!color) continue;
+      var cx = (idx % cols + 0.5) * cw;
+      var cy = (Math.floor(idx / cols) + 0.5) * ch;
+      var r = Math.min(cw, ch) * 0.34;
+      var shape = cellShape(wall, idx);
+      if (shape === 'star') star(cx, cy, r, color);
+      else if (shape === 'heart') heart(cx, cy, r, color);
+      else if (shape === 'ring') ring(cx, cy, r, color);
+      else dot(cx, cy, r, color);
+    }
+
+    var tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  // 把某面墙的纹理应用到材质上（无自定义数据时回退默认纹理）
+  function applyWallTexture(wall) {
+    var mat = wallDecalMats[wall];
+    if (!mat) return;
+    var data = decorData[wall] || {};
+    var hasAny = false;
+    for (var k in data) { if (data[k]) { hasAny = true; break; } }
+    if (mat.map && mat.map !== wallDefaultTex[wall] && mat.map.dispose) {
+      try { mat.map.dispose(); } catch (e) {}
+    }
+    mat.map = hasAny ? makeDecorTexture(wall) : wallDefaultTex[wall];
+    mat.needsUpdate = true;
+  }
+
+  // 构建舞台上的可点击网格层（覆盖在 canvas 上，按当前视角投影）
+  function buildDecorGrid() {
+    if (!decorGridEl) {
+      decorGridEl = document.createElement('div');
+      decorGridEl.className = 'decor-grid';
+      stage.appendChild(decorGridEl);
+    }
+    decorGridEl.innerHTML = '';
+    if (!decorWall) return;
+    var cols = DECOR_GRID.cols, rows = DECOR_GRID.rows;
+    var data = decorData[decorWall] || {};
+    for (var idx = 0; idx < cols * rows; idx++) {
+      var cell = document.createElement('div');
+      cell.className = 'decor-cell';
+      cell.dataset.idx = idx;
+      var color = data[idx];
+      if (color) {
+        cell.classList.add('filled');
+        cell.style.background = color;
+      }
+      // 位置：按网格均匀铺满舞台（简化：不跟随 3D 投影，直接铺满可视区）
+      cell.style.left = (idx % cols) / cols * 100 + '%';
+      cell.style.top = Math.floor(idx / cols) / rows * 100 + '%';
+      cell.style.width = (100 / cols) + '%';
+      cell.style.height = (100 / rows) + '%';
+      cell.addEventListener('pointerdown', onCellTap);
+      decorGridEl.appendChild(cell);
+    }
+  }
+
+  function onCellTap(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!decorWall) return;
+    var idx = Number(e.currentTarget.dataset.idx);
+    if (isNaN(idx)) return;
+    var data = decorData[decorWall] || (decorData[decorWall] = {});
+    if (data[idx] === decorColor) delete data[idx];   // 再点一次同色 = 取消
+    else data[idx] = decorColor;
+    saveDecor();
+    applyWallTexture(decorWall);
+    buildDecorGrid();
+  }
+
+  function selectDecorWall(wall) {
+    decorWall = wall;
+    var els = decorWallsEl.querySelectorAll('.decor-wall');
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.toggle('active', els[i].dataset.wall === wall);
+    }
+    buildDecorGrid();   // 先建好网格层（首次会创建 decorGridEl）
+    if (decorGridEl) decorGridEl.classList.toggle('active', !!wall);
+    if (decorHint) decorHint.textContent = wall ? '点格子涂色，再点一次取消' : '先选一面墙，再点格子涂色';
+  }
+
+  function buildDecorPalette() {
+    decorPaletteEl.innerHTML = '';
+    for (var i = 0; i < DECOR_PALETTE.length; i++) {
+      (function (color) {
+        var sw = document.createElement('div');
+        sw.className = 'decor-swatch' + (color === decorColor ? ' active' : '');
+        sw.style.background = color;
+        sw.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          decorColor = color;
+          buildDecorPalette();
+        });
+        decorPaletteEl.appendChild(sw);
+      })(DECOR_PALETTE[i]);
+    }
+  }
+
+  function openDecor() {
+    decorActive = true;
+    if (decorPanel) decorPanel.hidden = false;
+    if (decorBtn) decorBtn.classList.add('pressed');
+    // 暂停摇杆/抓取
+    joyX = 0; joyZ = 0; keyX = 0; keyZ = 0;
+    resetJoystick();
+    buildDecorPalette();
+    selectDecorWall(decorWall || 'front');
+  }
+  function closeDecor() {
+    decorActive = false;
+    if (decorPanel) decorPanel.hidden = true;
+    if (decorBtn) decorBtn.classList.remove('pressed');
+    if (decorGridEl) decorGridEl.classList.remove('active');
+    decorWall = null;
+  }
+
+  if (decorBtn) {
+    decorBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (decorActive) closeDecor(); else openDecor();
+    });
+  }
+  if (decorClose) {
+    decorClose.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      closeDecor();
+    });
+  }
+  if (decorWallsEl) {
+    decorWallsEl.addEventListener('pointerdown', function (e) {
+      var t = e.target.closest ? e.target.closest('.decor-wall') : null;
+      if (!t) return;
+      e.preventDefault();
+      selectDecorWall(t.dataset.wall);
+    });
+  }
+  if (decorClear) {
+    decorClear.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (!decorWall) return;
+      decorData[decorWall] = {};
+      saveDecor();
+      applyWallTexture(decorWall);
+      buildDecorGrid();
+    });
+  }
+
+  // 启动时把已保存的自定义贴花应用到四面墙
+  function applyAllDecor() {
+    for (var w in wallDecalMats) applyWallTexture(w);
+  }
+
   // ================= 尺寸 =================
   function resize() {
     var w = stage.clientWidth;
@@ -1077,6 +1345,7 @@ import * as THREE from './vendor/three.module.js';
     renderScore();
     // 初始视角直接到位，不做过渡
     applyCameraView();
+    applyAllDecor();
     setTip('用摇杆移动爪子，按「抓」下爪');
     requestAnimationFrame(tick);
   }

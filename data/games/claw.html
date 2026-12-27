@@ -32,6 +32,9 @@
     <!-- 控制区：摇杆靠最右侧，圆形「抓」按钮紧挨摇杆左侧，最左侧显示已抓到的数量 -->
     <div class="ctrl">
       <div class="score" id="score">抓到 0 个</div>
+      <div class="decor-btn focusable" id="decorBtn" tabindex="0" role="button" aria-label="装饰墙面">
+        <span class="decor-btn-label">装饰</span>
+      </div>
       <div class="grab-btn focusable" id="grabBtn" tabindex="0" role="button" aria-label="抓取">
         <span class="grab-btn-label">抓</span>
       </div>
@@ -39,6 +42,25 @@
         <div class="joy-ring"></div>
         <div class="joy-stick" id="joyStick"></div>
       </div>
+    </div>
+
+    <!-- 装饰面板：选择墙面 → 选颜色 → 点格子涂色 -->
+    <div class="decor-panel" id="decorPanel" hidden>
+      <div class="decor-head">
+        <div class="decor-title">装饰墙面</div>
+        <div class="decor-close focusable" id="decorClose" tabindex="0" role="button" aria-label="关闭装饰">完成</div>
+      </div>
+      <div class="decor-walls" id="decorWalls">
+        <div class="decor-wall focusable" data-wall="back" tabindex="0" role="button">后墙</div>
+        <div class="decor-wall focusable" data-wall="left" tabindex="0" role="button">左墙</div>
+        <div class="decor-wall focusable" data-wall="right" tabindex="0" role="button">右墙</div>
+        <div class="decor-wall focusable" data-wall="front" tabindex="0" role="button">前墙</div>
+      </div>
+      <div class="decor-palette" id="decorPalette"></div>
+      <div class="decor-actions">
+        <div class="decor-clear focusable" id="decorClear" tabindex="0" role="button">清空这面墙</div>
+      </div>
+      <div class="decor-hint" id="decorHint">先选一面墙，再点格子涂色</div>
     </div>
   </div>
 </div>
