@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>装饰墙面 · 抓娃娃</title>
+<link rel="stylesheet" href="claw-decor.css">
+</head>
+<body>
+<div class="dwrap">
+  <div class="dbar">
+    <div class="dtitle">装饰墙面</div>
+    <div class="dbtn ghost" id="undoBtn" role="button" aria-label="撤销">撤销</div>
+    <div class="dbtn ghost" id="clearBtn" role="button" aria-label="清空这面墙">清空这面墙</div>
+    <div class="dbtn done" id="doneBtn" role="button" aria-label="完成">完成</div>
+  </div>
+
+  <div class="dmain">
+    <!-- 画布：按墙面宽高比居中显示 -->
+    <div class="dstage" id="stage">
+      <canvas id="wallCanvas"></canvas>
+      <div class="dhint" id="hint">点空白处新增图案 · 拖动移动 · 拖右下角缩放</div>
+    </div>
+
+    <!-- 右侧属性面板 -->
+    <div class="dpanel">
+      <div class="dsec">
+        <div class="dsec-t">墙面</div>
+        <div class="dwalls" id="walls">
+          <div class="dwall" data-wall="back" role="button">后墙</div>
+          <div class="dwall" data-wall="left" role="button">左墙</div>
+          <div class="dwall" data-wall="right" role="button">右墙</div>
+          <div class="dwall" data-wall="front" role="button">前墙</div>
+        </div>
+      </div>
+
+      <div class="dsec" id="propSec" hidden>
+        <div class="dsec-t">图案</div>
+
+        <div class="dshapes" id="shapes"></div>
+
+        <div class="dcolors" id="colors"></div>
+        <div class="dcolor-row">
+          <label>自定义</label>
+          <input type="color" id="customColor" value="#FF7BAC">
+        </div>
+
+        <div class="drow">
+          <label>大小</label>
+          <input type="range" id="sizeRange" min="4" max="60" step="1" value="18">
+          <span class="dval" id="sizeVal">18</span>
+        </div>
+
+        <div class="dseg" id="fillSeg">
+          <div class="dseg-b" data-fill="1" role="button">填充</div>
+          <div class="dseg-b" data-fill="0" role="button">描边</div>
+        </div>
+
+        <div class="drow" id="strokeRow" hidden>
+          <label>线宽</label>
+          <input type="range" id="strokeRange" min="1" max="20" step="1" value="6">
+          <span class="dval" id="strokeVal">6</span>
+        </div>
+
+        <div class="drow">
+          <label>位置 X</label>
+          <input type="range" id="xRange" min="0" max="100" step="1" value="50">
+          <span class="dval" id="xVal">50</span>
+        </div>
+        <div class="drow">
+          <label>位置 Y</label>
+          <input type="range" id="yRange" min="0" max="100" step="1" value="50">
+          <span class="dval" id="yVal">50</span>
+        </div>
+
+        <div class="dseg" style="margin-top:1.2vh">
+          <div class="dseg-b" id="delBtn" role="button">删除这个图案</div>
+        </div>
+      </div>
+
+      <div class="dsec" id="emptySec">
+        <div class="dempty">这面墙还没有图案<br>点画布空白处新增一个</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="claw-decor.js"></script>
+</body>
+</html>
