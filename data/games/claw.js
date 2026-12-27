@@ -290,6 +290,94 @@ import * as THREE from './vendor/three.module.js';
     return tex;
   }
 
+  // 正面墙贴花：只有「点点 / 圆圈 / 爱心」三种，位置、大小、颜色全部随机。
+  // 用固定种子的伪随机，保证每次打开画面一致（不会闪），但布局是随机生成的。
+  function makeFrontDecalTexture() {
+    var W = 1024, H = 716;          // 正面墙比例 ≈ BOX_W : BOX_H = 10 : 7
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+
+    // 固定种子随机（mulberry32）
+    var seed = 20260127;
+    function rnd() {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+    function pick(arr) { return arr[Math.floor(rnd() * arr.length) % arr.length]; }
+
+    var palette = ['#FF7BAC', '#FFD166', '#7BD3FF', '#B388FF', '#7BE0A8', '#FF9F6B', '#FF6B9D', '#66D9E8'];
+
+    function heart(cx, cy, r, color, rot) {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(rot || 0);
+      g.beginPath();
+      g.moveTo(0, r * 0.75);
+      g.bezierCurveTo(-r * 1.5, -r * 0.35, -r * 0.5, -r * 1.25, 0, -r * 0.45);
+      g.bezierCurveTo(r * 0.5, -r * 1.25, r * 1.5, -r * 0.35, 0, r * 0.75);
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
+      g.restore();
+    }
+    function dot(cx, cy, r, color) {
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fillStyle = color;
+      g.fill();
+    }
+    function ring(cx, cy, r, color) {
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.strokeStyle = color;
+      g.lineWidth = Math.max(2, r * 0.26);
+      g.stroke();
+    }
+
+    // 随机撒点：先撒大图案（爱心/圆圈），再撒小点点，避免全挤在一起
+    var placed = [];
+    function farEnough(x, y, r) {
+      for (var i = 0; i < placed.length; i++) {
+        var p = placed[i];
+        var dx = p.x - x, dy = p.y - y;
+        var minD = (p.r + r) * 0.92;
+        if (dx * dx + dy * dy < minD * minD) return false;
+      }
+      return true;
+    }
+    function tryPlace(kind, rMin, rMax, tries) {
+      for (var t = 0; t < tries; t++) {
+        var r = rMin + rnd() * (rMax - rMin);
+        var x = r + rnd() * (W - r * 2);
+        var y = r + rnd() * (H - r * 2);
+        if (!farEnough(x, y, r)) continue;
+        placed.push({ x: x, y: y, r: r });
+        var color = pick(palette);
+        if (kind === 'heart') heart(x, y, r, color, (rnd() - 0.5) * 0.9);
+        else if (kind === 'ring') ring(x, y, r, color);
+        else dot(x, y, r, color);
+        return true;
+      }
+      return false;
+    }
+
+    // 爱心 10 个（大）
+    for (var i = 0; i < 10; i++) tryPlace('heart', 26, 46, 60);
+    // 圆圈 14 个（中）
+    for (var j = 0; j < 14; j++) tryPlace('ring', 18, 34, 60);
+    // 点点 26 个（小）
+    for (var k = 0; k < 26; k++) tryPlace('dot', 7, 16, 60);
+
+    var tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
   function buildBox() {
     // 底板（娃娃站的地面）
     var floorMat = new THREE.MeshStandardMaterial({
@@ -350,6 +438,15 @@ import * as THREE from './vendor/three.module.js';
     rightDecal.rotation.y = -Math.PI / 2;
     rightDecal.position.set(BOX_W / 2 - 0.02, BOX_H / 2, 0);
     scene.add(rightDecal);
+
+    // 正面墙（靠镜头那一面）：点点 / 圆圈 / 爱心，随机布局随机颜色
+    var frontDecalMat = new THREE.MeshBasicMaterial({
+      map: makeFrontDecalTexture(), transparent: true, opacity: 0.5,
+      depthWrite: false, side: THREE.DoubleSide
+    });
+    var frontDecal = new THREE.Mesh(new THREE.PlaneGeometry(BOX_W, BOX_H), frontDecalMat);
+    frontDecal.position.set(0, BOX_H / 2, BOX_D / 2 - 0.02);
+    scene.add(frontDecal);
 
     // 顶部导轨已移除（原来是一横一纵两根深色方条，俯视时像个黑色十字）
 
