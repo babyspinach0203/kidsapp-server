@@ -10,8 +10,11 @@
   html,body{height:100%;margin:0;overflow:hidden}
   .wrap{height:100vh;box-sizing:border-box;display:flex;flex-direction:column;
     padding:2vh 2.4vw;max-width:none}
-  /* 5 个入口：3 列 × 2 行，最后一格留空 */
-  .grid2{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:2.4vh}
+  /* 7 个入口：4 列 × 2 行，最后一个入口跨两列 */
+  .grid2{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:2.2vh 1.8vw}
+  .grid2 .cat{font-size:clamp(18px,4.1vh,4.4vw);gap:1.6vw}
+  .grid2 .cat .em{font-size:clamp(24px,5.2vh,5.6vw)}
+  .grid2 .cat.wide{grid-column:span 2;background:linear-gradient(135deg,#FF8FD6,#8E7BFF)}
   .cat.c5{background:linear-gradient(135deg,#FFD180,#FF8A65)}
 </style>
 </head>
@@ -23,6 +26,8 @@
     <a class="cat c4 focusable" href="../english/game.html">听音选字母</a>
     <a class="cat c1 focusable" href="../chinese/game.html">听音选汉字</a>
     <a class="cat c5 focusable" href="claw.html">抓娃娃</a>
+    <a class="cat c6 focusable" href="draw.html">墙面绘图</a>
+    <a class="cat c7 wide focusable" href="cut.html">你裁我剪</a>
   </div>
 </div>
 <script src="../chinese/app.js"></script>

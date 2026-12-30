@@ -127,22 +127,3 @@ body{overflow:hidden;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D
     inset 0 0 0 .7vh rgba(255,255,255,.30),inset 0 -1.2vh 2.4vh rgba(90,10,20,.45)}
 /* 抓取进行中：按钮变灰、不可点 */
 .grab-btn.disabled{filter:grayscale(.7) brightness(.85);cursor:default}
-
-/* ---------- 装饰按钮 ---------- */
-.decor-btn{position:relative;flex:0 0 auto;margin-right:1.6vh;
-  width:9.6vh;height:9.6vh;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;
-  cursor:pointer;touch-action:manipulation;
-  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
-  background:radial-gradient(circle at 50% 38%,#8CE99A 0%,#37B24D 58%,#1B6B2E 100%);
-  box-shadow:0 10px 24px rgba(20,80,40,.42),inset 0 0 0 .7vh rgba(255,255,255,.30),
-    inset 0 -1.2vh 2.4vh rgba(10,50,20,.45);
-  transition:transform .08s ease,filter .08s ease}
-.decor-btn-label{font-size:2.6vh;font-weight:900;color:#fff;line-height:1;
-  text-shadow:0 .4vh .8vh rgba(10,50,20,.55);pointer-events:none}
-.decor-btn:active,.decor-btn.pressed{transform:scale(.94);filter:brightness(.9)}
-.decor-btn:focus,.decor-btn.focused{outline:none}
-.decor-btn:focus,.decor-btn.focused{
-  box-shadow:0 0 0 .7vh rgba(108,92,231,.55),0 10px 24px rgba(20,80,40,.42),
-    inset 0 0 0 .7vh rgba(255,255,255,.30),inset 0 -1.2vh 2.4vh rgba(10,50,20,.45)}
-

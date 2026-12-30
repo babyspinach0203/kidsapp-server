@@ -1,0 +1,301 @@
+/* 墙面绘图 · 独立游戏样式
+   布局：顶栏（墙面切换） / 画布（占满中间） / 底部工具栏（只有图标）
+        点击图标 → 弹出独立编辑框（.dsheet），点「完成」或「关闭」收起
+   视觉规范：
+     --ink 主色 #5B4BE0，--soft 浅底 #EEF2FF，--card 卡片底 rgba(255,255,255,.86)
+     圆角：卡片 20px / 控件 14px / 圆形按钮 50%
+     控件尺寸统一 7.6vh */
+
+:root{
+  --ink:#5B4BE0;
+  --ink-2:#8E7BFF;
+  --soft:#EEF2FF;
+  --card:rgba(255,255,255,.86);
+  --danger:#E5484D;
+  --danger-soft:#FFECEC;
+  --shadow:0 8px 20px rgba(60,60,120,.1);
+  --shadow-ink:0 6px 14px rgba(91,75,224,.35);
+  --ctl:7.6vh;          /* 控件统一尺寸 */
+  --gap:.8vw;
+}
+
+html,body{height:100%;margin:0;overflow:hidden}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:#2b2b3a;background:linear-gradient(135deg,#FFE3F1 0%,#DCE7FF 45%,#D6F5E6 100%);
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation}
+
+.dwrap{height:100vh;display:flex;flex-direction:column;box-sizing:border-box;
+  padding:.8vh .8vw;gap:.8vh}
+
+/* ---------- 图标通用：所有操作都是 SVG 图标 ---------- */
+svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 顶栏：墙面切换 ---------- */
+.dbar{flex:0 0 auto;display:flex;align-items:center;gap:var(--gap)}
+.dwalls{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
+.dwall{display:flex;align-items:center;justify-content:center;
+  height:6.4vh;border-radius:14px;
+  color:var(--ink);background:var(--soft);cursor:pointer;
+  transition:transform .1s,background .1s}
+.dwall svg{width:3.4vh;height:3.4vh}
+.dwall:active{transform:scale(.96)}
+.dwall.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
+  box-shadow:var(--shadow-ink)}
+
+/* ---------- 画布：占据中间全部空间 ---------- */
+.dstage{position:relative;flex:1;min-height:0;min-width:0;border-radius:26px;overflow:hidden;
+  background:linear-gradient(180deg,#EAF4FF 0%,#D3E4FF 55%,#BFD6FF 100%);
+  box-shadow:inset 0 0 0 6px rgba(255,255,255,.55),0 14px 32px rgba(60,60,120,.16)}
+/* 画布视口：放大后可滚动/拖拽平移；未放大时 margin:auto 居中 */
+.dviewport{position:absolute;inset:0;display:flex;overflow:auto;overscroll-behavior:contain;
+  border-radius:inherit;scrollbar-width:none}
+.dviewport::-webkit-scrollbar{display:none}
+#wallCanvas{display:block;touch-action:none;cursor:crosshair;flex:0 0 auto;margin:auto;
+  border-radius:14px;box-shadow:0 0 0 3px rgba(255,255,255,.9),0 8px 22px rgba(60,60,120,.18)}
+.dhint{position:absolute;left:50%;bottom:1.4vh;transform:translateX(-50%);
+  font-size:2vh;font-weight:700;color:var(--ink);background:rgba(255,255,255,.82);
+  padding:.7vh 1.8vw;border-radius:999px;pointer-events:none;white-space:nowrap;z-index:4}
+
+/* 画布缩放控件（右上角） */
+.dzoom{position:absolute;top:1.2vh;right:1.2vw;z-index:6;display:flex;align-items:center;gap:.35vw;
+  background:rgba(255,255,255,.92);border-radius:999px;padding:.45vh .5vw;
+  box-shadow:0 4px 14px rgba(60,60,120,.16);touch-action:manipulation}
+.dzoom-btn{width:4.4vh;height:4.4vh;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:var(--ink);background:var(--soft);cursor:pointer;flex:0 0 auto;
+  transition:transform .1s,background .1s}
+.dzoom-btn svg{width:56%;height:56%}
+.dzoom-btn:active{transform:scale(.92)}
+.dzoom-btn.disabled{opacity:.35;pointer-events:none}
+.dzoom-btn.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
+  box-shadow:var(--shadow-ink)}
+.dzoom-val{min-width:6.4ch;text-align:center;font-size:1.8vh;font-weight:800;color:var(--ink);
+  cursor:pointer;padding:.3vh .2vw;font-variant-numeric:tabular-nums}
+
+/* 旋转角度输入框（画布上方） */
+.drot{position:absolute;top:1.2vh;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:.6vw;z-index:5;
+  background:rgba(255,255,255,.92);border-radius:999px;
+  padding:.6vh 1.4vw;box-shadow:0 4px 14px rgba(60,60,120,.16);
+  font-size:1.9vh;font-weight:800;color:var(--ink);
+  touch-action:manipulation}
+.drot[hidden]{display:none}
+.drot input{width:8ch;height:3.8vh;border:0;border-radius:10px;background:var(--soft);
+  color:var(--ink);font:inherit;font-weight:800;text-align:center;outline:none;
+  box-sizing:border-box;padding:0 .4ch}
+.drot input:focus{box-shadow:0 0 0 2px rgba(91,75,224,.35)}
+.drot-step{width:3.8vh;height:3.8vh;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:var(--ink);background:var(--soft);cursor:pointer;flex:0 0 auto;transition:transform .1s}
+.drot-step svg{width:62%;height:62%}
+.drot-step:active{transform:scale(.9)}
+
+/* ---------- 底部工具栏：只有图标 ---------- */
+.dtools{flex:0 0 auto;display:flex;align-items:center;gap:var(--gap);
+  background:var(--card);border-radius:20px;padding:1vh 1.1vw;
+  box-shadow:var(--shadow);overflow-x:auto;overflow-y:hidden}
+.dtools::-webkit-scrollbar{height:6px}
+.dtools::-webkit-scrollbar-thumb{background:rgba(91,75,224,.25);border-radius:3px}
+.dtools-spacer{flex:1 1 auto;min-width:.4vw}
+
+/* 工具图标 */
+.dtool{display:flex;align-items:center;justify-content:center;
+  width:var(--ctl);height:var(--ctl);border-radius:14px;
+  color:var(--ink);background:var(--soft);cursor:pointer;
+  transition:transform .1s,background .1s;flex:0 0 auto}
+.dtool svg{width:3.6vh;height:3.6vh}
+.dtool:active{transform:scale(.94)}
+.dtool.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
+  box-shadow:var(--shadow-ink)}
+.dtool.danger{color:var(--danger);background:var(--danger-soft)}
+.dtool.danger.active{background:linear-gradient(135deg,#FF7A7E,var(--danger));color:#fff;
+  box-shadow:0 6px 14px rgba(229,72,77,.35)}
+/* 未选中图案时，属性类图标置灰不可点 */
+.dtool.disabled{opacity:.38;pointer-events:none}
+
+/* 全局按钮：撤销 / 清空 / 完成 */
+.dbtn{display:inline-flex;align-items:center;justify-content:center;
+  width:var(--ctl);height:var(--ctl);padding:0;border-radius:50%;
+  color:#fff;background:linear-gradient(135deg,#7AA8FF,var(--ink-2));cursor:pointer;
+  box-shadow:0 6px 16px rgba(90,80,200,.3);transition:transform .12s;flex:0 0 auto}
+.dbtn svg{width:56%;height:56%}
+.dbtn:active{transform:scale(.96)}
+.dbtn.done{background:linear-gradient(135deg,#7BC67E,#4CAF50);
+  box-shadow:0 6px 16px rgba(76,175,80,.35)}
+.dbtn.ghost{background:rgba(255,255,255,.85);color:var(--ink);
+  box-shadow:0 4px 12px rgba(60,60,120,.14)}
+.dbtn.disabled{opacity:.42;pointer-events:none}
+
+/* ---------- 编辑框（底部弹出） ---------- */
+.dsheet-mask{position:fixed;inset:0;background:rgba(40,40,80,.28);z-index:20}
+.dsheet-mask[hidden]{display:none}
+
+/* 确认弹框 */
+.dconfirm-mask{position:fixed;inset:0;background:rgba(40,40,80,.32);z-index:30}
+.dconfirm-mask[hidden]{display:none}
+.dconfirm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  z-index:31;width:min(80vw,360px);background:#fff;border-radius:22px;
+  padding:2.4vh 2vw 1.8vh;box-shadow:0 18px 50px rgba(60,60,120,.32);
+  display:flex;flex-direction:column;gap:2vh;touch-action:manipulation}
+.dconfirm[hidden]{display:none}
+.dconfirm-text{font-size:2.1vh;font-weight:800;color:var(--ink);text-align:center;line-height:1.5}
+.dconfirm-actions{display:flex;gap:1.2vw}
+.dconfirm-btn{flex:1;display:flex;align-items:center;justify-content:center;
+  height:6vh;border-radius:14px;font-size:1.9vh;font-weight:800;cursor:pointer;
+  transition:transform .1s}
+.dconfirm-btn:active{transform:scale(.97)}
+.dconfirm-btn.cancel{color:var(--ink);background:var(--soft)}
+.dconfirm-btn.ok{color:#fff;background:linear-gradient(135deg,#FF7A7E,var(--danger));
+  box-shadow:0 6px 16px rgba(255,90,100,.3)}
+
+.dsheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);
+  width:min(92vw,720px);max-height:76vh;z-index:21;
+  display:flex;flex-direction:column;
+  background:#fff;border-radius:26px 26px 0 0;
+  box-shadow:0 -12px 40px rgba(60,60,120,.28);
+  animation:dsheet-in .18s ease-out;
+  /* 编辑框自身不参与横向手势，避免触发浏览器切页 */
+  touch-action:pan-y;overscroll-behavior:contain}
+.dsheet[hidden]{display:none}
+/* 打组编辑框内容较少，宽度收窄 */
+.dsheet.dsheet-group{width:min(70vw,460px)}
+@keyframes dsheet-in{from{transform:translate(-50%,14px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
+
+.dsheet-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  padding:1.6vh 1.6vw 1vh;border-bottom:1px solid #EEF0F8}
+.dsheet-title{font-size:2.2vh;font-weight:800;color:var(--ink)}
+.dsheet-close{display:flex;align-items:center;justify-content:center;
+  width:5.4vh;height:5.4vh;border-radius:50%;color:#8a8aa8;background:#F3F5FC;
+  cursor:pointer;transition:transform .1s,background .1s;flex:0 0 auto}
+.dsheet-close svg{width:52%;height:52%}
+.dsheet-close:active{transform:scale(.92);background:#E8ECF8}
+
+.dsheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  padding:1.6vh 1.6vw;display:flex;flex-direction:column;gap:1.2vh;
+  /* 编辑框内只允许纵向滚动，横向手势不外泄 */
+  touch-action:pan-y;overscroll-behavior:contain}
+.dsheet-body::-webkit-scrollbar{width:6px}
+.dsheet-body::-webkit-scrollbar-thumb{background:rgba(91,75,224,.25);border-radius:3px}
+
+.dsheet-foot{flex:0 0 auto;padding:1vh 1.6vw 1.6vh}
+/* 除打组外的编辑框编辑即时生效，不需要底部「完成」按钮（点右上角关闭即可） */
+.dsheet:not(.dsheet-group) .dsheet-foot{display:none}
+.dsheet-done{display:flex;align-items:center;justify-content:center;gap:.6vw;
+  height:6.4vh;border-radius:16px;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#7BC67E,#4CAF50);
+  box-shadow:0 6px 16px rgba(76,175,80,.35);
+  font-size:2vh;font-weight:800;transition:transform .1s}
+.dsheet-done svg{width:2.6vh;height:2.6vh}
+.dsheet-done:active{transform:scale(.98)}
+.dsheet-actions{display:flex;gap:1vw}
+.dsheet-actions>div{flex:1 1 0;min-width:0}
+.dsheet-clip{display:flex;align-items:center;justify-content:center;gap:.6vw;
+  height:6.4vh;border-radius:16px;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,var(--ink-2),var(--ink));
+  box-shadow:var(--shadow-ink);
+  font-size:2vh;font-weight:800;transition:transform .1s}
+.dsheet-clip svg{width:2.6vh;height:2.6vh}
+.dsheet-clip:active{transform:scale(.98)}
+.dsheet-clip.disabled{opacity:.38;pointer-events:none;box-shadow:none}
+
+/* 编辑框内的面板 */
+.dpanel{display:flex;flex-direction:column;gap:1.2vh}
+.dpanel[hidden]{display:none}
+
+/* 形状选择：紧凑的两行小图标（随面板宽度自适应） */
+.dshapes{display:grid;grid-template-columns:repeat(6,minmax(0,6vh));justify-content:center;gap:.9vh 1.2vh}
+/* 成组图案禁用改形状 */
+.dshapes.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
+.dshape{width:100%;aspect-ratio:1;max-width:6vh;margin:0 auto;border-radius:16px;background:var(--soft);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
+  box-shadow:inset 0 0 0 1px rgba(91,75,224,.06);
+  transition:transform .1s,background .1s,box-shadow .1s}
+.dshape:active{transform:scale(.92)}
+.dshape.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));
+  box-shadow:var(--shadow-ink)}
+.dshape canvas{width:66%;height:66%;display:block}
+.dshape.dshape-add{box-sizing:border-box;background:transparent;color:var(--ink);
+  box-shadow:none;border:2px dashed rgba(91,75,224,.35)}
+.dshape.dshape-add svg{width:44%;height:44%}
+
+/* 形状面板内的操作行：填充/描边 + 提升层级 / 存为形状 / 左右翻转 / 上下翻转（纯图标） */
+.dshape-tools{display:flex;align-items:stretch;gap:.8vw}
+.dshape-tools .dseg{flex:1.4 1 0;min-width:0;height:7.2vh}
+.dshape-tools .dseg-b{height:100%}
+.daction{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;
+  height:7.2vh;padding:0;border-radius:14px;
+  color:var(--ink);background:var(--soft);cursor:pointer;
+  transition:transform .1s,background .1s}
+.daction svg{width:3.3vh;height:3.3vh}
+.daction:active{transform:scale(.94)}
+.daction.disabled{opacity:.38;pointer-events:none}
+#saveShapeBtn{background:rgba(91,75,224,.13)}
+/* 成组图案禁用填充/描边切换和描边宽度 */
+.dshape-tools .dseg.disabled,.drow.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
+
+/* 颜色 */
+/* 成组图案禁用改色，仅保留透明度调整 */
+.dcolor-row.disabled,.dcolors.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
+/* 标准色：一排小圆点，超出自动换行 */
+.dcolors{display:flex;flex-wrap:wrap;gap:.7vw;align-items:center}
+.dcolor{width:4.6vh;height:4.6vh;border-radius:50%;cursor:pointer;flex:0 0 auto;
+  border:2px solid transparent;transition:transform .1s;
+  box-shadow:inset 0 0 0 1px rgba(60,60,120,.12)}
+.dcolor:active{transform:scale(.9)}
+.dcolor.active{border-color:var(--ink);box-shadow:0 0 0 2px rgba(91,75,224,.25)}
+/* 自定义色：长按可删除，加一圈虚线提示 */
+.dcolor.custom{box-shadow:inset 0 0 0 1px rgba(60,60,120,.12),0 0 0 2px rgba(91,75,224,.18)}
+.dcolor.custom.active{box-shadow:0 0 0 2px rgba(91,75,224,.25)}
+.dcolor.removing{transform:scale(.6);opacity:0;transition:transform .18s,opacity .18s}
+.dcolor-row{display:flex;align-items:center;gap:1vw}
+.dcolor-row label{position:relative;display:flex;align-items:center;justify-content:center;
+  width:6.4vh;height:6.4vh;border-radius:50%;color:var(--ink);background:var(--soft);
+  cursor:pointer;flex:0 0 auto;overflow:hidden}
+.dcolor-row label svg{width:56%;height:56%}
+.dcolor-tip{font-size:1.8vh;color:#8a8aa8}
+/* 取色器铺满图标按钮，但完全透明：点图标即弹出系统取色面板 */
+#customColor{position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;
+  opacity:0;cursor:pointer}
+#customColor::-webkit-color-swatch-wrapper{padding:0}
+#customColor::-webkit-color-swatch{border:3px solid #fff;border-radius:50%;
+  box-shadow:0 4px 10px rgba(60,60,120,.2)}
+
+/* 滑块 */
+.drow{display:flex;align-items:center;gap:1vw}
+.drow label{display:flex;align-items:center;justify-content:center;
+  width:6.4vh;height:6.4vh;border-radius:14px;color:var(--ink);background:var(--soft);
+  flex:0 0 auto}
+.drow label svg{width:60%;height:60%}
+.drow input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:3.4vh;
+  /* 只允许横向拖动滑块，禁止浏览器把它识别成页面滑动/切页手势 */
+  touch-action:pan-y;
+  -webkit-user-drag:none}
+.drow .dval{font-size:2vh;font-weight:800;color:var(--ink);flex:0 0 3em;text-align:right}
+
+/* 填充 / 描边 / 删除 */
+.dseg{display:flex;gap:.9vw}
+.dseg-b{flex:1;display:flex;align-items:center;justify-content:center;
+  height:7.6vh;border-radius:14px;
+  color:var(--ink);background:var(--soft);cursor:pointer;
+  transition:transform .1s,background .1s}
+.dseg-b svg{width:3.6vh;height:3.6vh}
+.dseg-b:active{transform:scale(.96)}
+.dseg-b.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
+  box-shadow:var(--shadow-ink)}
+.dseg-b.danger{color:var(--danger);background:var(--danger-soft)}
+.dseg-b.danger:active{background:#FFD9D9}
+
+/* 空状态 */
+.dempty{font-size:1.75vh;color:#7a7aa0;line-height:1.5;text-align:center;padding:.8vh 1.4vw;
+  background:var(--soft);border-radius:12px}
+
+/* 打组面板：只保留对齐图标 */
+.dalign-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8vh 1vw}
+.dalign{display:flex;align-items:center;justify-content:center;gap:.5vw;
+  height:5.2vh;border-radius:14px;color:var(--ink);background:var(--soft);
+  font-size:1.7vh;font-weight:800;cursor:pointer;white-space:nowrap;
+  transition:transform .1s,background .1s}
+.dalign svg{width:3.4vh;height:3.4vh;flex:0 0 auto}
+.dalign:active{transform:scale(.96)}
+.dalign.disabled{opacity:.38;pointer-events:none}

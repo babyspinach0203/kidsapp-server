@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>你裁我剪</title>
+<link rel="stylesheet" href="../math/style.css">
+<link rel="stylesheet" href="../chinese/style.css">
+<link rel="stylesheet" href="cut.css">
+</head>
+<body class="cut-page">
+<div class="cwrap">
+  <header class="cbar">
+    <a class="cbtn cback focusable" href="index.html" aria-label="返回游戏乐园">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>返回</span>
+    </a>
+    <div class="cbrand">
+      <span class="cbrand-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </span>
+      <h1>你裁我剪</h1>
+    </div>
+    <div class="clevel">
+      <button type="button" class="cbtn cicon focusable" id="prevLv" aria-label="上一关">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="clevel-pill">
+        <b id="levelName">小房子</b>
+        <span id="levelNum">1 / 7</span>
+        <em id="levelDone" hidden>✓ 已通关</em>
+      </div>
+      <button type="button" class="cbtn cicon focusable" id="nextLv" aria-label="下一关">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="cmode" id="modeSwitch" role="group" aria-label="操作模式">
+      <button type="button" class="cmode-btn active focusable" data-mode="dual" aria-pressed="true" aria-label="双人同屏"><span class="cmode-long">双人同屏</span><span class="cmode-short">双人</span></button>
+      <button type="button" class="cmode-btn focusable" data-mode="solo" aria-pressed="false" aria-label="单人操作"><span class="cmode-long">单人操作</span><span class="cmode-short">单人</span></button>
+    </div>
+    <div class="cbar-spacer"></div>
+    <button type="button" class="cbtn cghost focusable" id="undoBtn" aria-label="撤销" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>撤销</span>
+    </button>
+    <button type="button" class="cbtn cghost focusable" id="resetBtn" aria-label="重置本关">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>重置</span>
+    </button>
+  </header>
+
+  <main class="cstage" id="stage">
+    <canvas id="cutCanvas" aria-label="剪裁游戏画布"></canvas>
+    <div class="cmatch" id="matchBox" aria-live="polite">
+      <div class="cmatch-top"><span>目标匹配</span><b id="matchVal">0%</b></div>
+      <div class="cmatch-bar"><i id="matchFill"></i></div>
+    </div>
+    <div class="ctoast" id="toast" aria-live="polite"></div>
+    <div class="cwin" id="winBox" hidden>
+      <div class="cwin-card">
+        <div class="cwin-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </div>
+        <h2>太棒了！</h2>
+        <p id="winText">形状拼好啦！</p>
+        <div class="cwin-actions">
+          <button type="button" class="cbtn cghost focusable" id="winReplay">重玩本关</button>
+          <button type="button" class="cbtn cprimary focusable" id="winNext">下一关</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="cfoot">
+    <div class="cpieces" id="pieceChips">
+      <button type="button" class="cchip active focusable" data-piece="0"><i class="cchip-dot c0"></i><span>纸片 1</span></button>
+      <button type="button" class="cchip focusable" data-piece="1"><i class="cchip-dot c1"></i><span>纸片 2</span></button>
+    </div>
+    <div class="chint">
+      <span class="chint-main" id="hintMain">把方纸剪成三角形屋顶，和长方形拼成小房子</span>
+      <span class="chint-sub" id="hintSub">拖动移动 · 拖圆点旋转 · 红色重叠后点「剪」</span>
+    </div>
+    <button type="button" class="ccut" id="cutBtn" aria-label="剪" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span>剪</span>
+    </button>
+  </footer>
+</div>
+<script src="../chinese/app.js"></script>
+<script src="cut.js"></script>
+</body>
+</html>

@@ -906,14 +906,16 @@ import * as THREE from './vendor/three.module.js';
   }
 
   // ================= 装饰（墙面贴花） =================
-  // 图案在独立编辑页 claw-decor.html 里摆放（位置/大小/颜色/填充都可调），
+  // 图案在独立游戏 draw.html（墙面绘图）里摆放（位置/大小/颜色/填充都可调），
   // 数据存 localStorage 的 kidsapp.claw.decor.v2，这里只负责按数据渲染成纹理。
-  // 数据模型：{ back: [ {id, shape, x, y, r, color, fill, strokeW}, ... ], ... }
+  // 数据模型：{ back: [ {id, shape, x, y, r, color, fill, strokeW, alpha, rot}, ... ], ... }
   //   x / y 为 0~1 归一化坐标（相对墙面宽高，原点左上角）
   //   r 为相对墙高的半径比例；strokeW 为相对墙高的线宽比例
+  //   alpha 为透明度 0~1（缺省 1）；rot 为旋转角度（度，缺省 0）
   var DECOR_KEY = 'kidsapp.claw.decor.v2';
   var DECOR_KEY_V1 = 'kidsapp.claw.decor.v1';
-  var DECOR_SHAPES = ['star', 'ring', 'dot', 'heart', 'triangle', 'flower'];
+  var DECOR_SHAPES = ['star', 'ring', 'dot', 'heart', 'triangle', 'flower',
+    'square', 'diamond', 'cross', 'moon', 'cloud', 'note'];
   // 每面墙的宽高比（用于把归一化坐标映射到纹理画布）
   var WALL_ASPECT = {
     back:  BOX_W / BOX_H,   // 10 : 7
@@ -921,7 +923,6 @@ import * as THREE from './vendor/three.module.js';
     left:  BOX_D / BOX_H,   // 7 : 7
     right: BOX_D / BOX_H
   };
-  var decorBtn = document.getElementById('decorBtn');
   var decorData = loadDecor();
 
   function loadDecor() {
@@ -968,15 +969,31 @@ import * as THREE from './vendor/three.module.js';
     return out;
   }
 
-  // 画一个形状（与编辑页 claw-decor.js 的 drawShape 完全一致）
-  function drawDecorShape(g, shape, cx, cy, r, color, fill, strokeW) {
+  // 把 #RRGGBB / #RGB 转成带透明度的 rgba()；alpha 缺省为 1
+  function hexToRgba(color, alpha) {
+    var a = (typeof alpha === 'number' && !isNaN(alpha)) ? alpha : 1;
+    if (a < 0) a = 0; else if (a > 1) a = 1;
+    var c = String(color || '#000000').trim();
+    if (c.charAt(0) === '#') c = c.slice(1);
+    if (c.length === 3) c = c.charAt(0) + c.charAt(0) + c.charAt(1) + c.charAt(1) + c.charAt(2) + c.charAt(2);
+    if (c.length !== 6) return 'rgba(0,0,0,' + a + ')';
+    var n = parseInt(c, 16);
+    if (isNaN(n)) return 'rgba(0,0,0,' + a + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  // 画一个形状（与 draw.js 的 drawShape 完全一致）
+  // rot 为旋转角度（度），alpha 为透明度 0~1
+  function drawDecorShape(g, shape, cx, cy, r, color, fill, strokeW, rot, alpha) {
     g.save();
     g.translate(cx, cy);
+    if (rot) g.rotate(rot * Math.PI / 180);
+    var col = hexToRgba(color, alpha);
     var lw = Math.max(1, r * (strokeW || 0.06) * 2);
 
     function paint() {
-      if (fill) { g.fillStyle = color; g.fill(); }
-      else { g.strokeStyle = color; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); }
+      if (fill) { g.fillStyle = col; g.fill(); }
+      else { g.strokeStyle = col; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); }
     }
 
     if (shape === 'star') {
@@ -996,7 +1013,7 @@ import * as THREE from './vendor/three.module.js';
       g.closePath(); paint();
     } else if (shape === 'ring') {
       g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
-      g.strokeStyle = color; g.lineWidth = Math.max(2, r * 0.26); g.stroke();
+      g.strokeStyle = col; g.lineWidth = Math.max(2, r * 0.26); g.stroke();
     } else if (shape === 'triangle') {
       g.beginPath();
       for (var t = 0; t < 3; t++) {
@@ -1006,7 +1023,7 @@ import * as THREE from './vendor/three.module.js';
       }
       g.closePath(); paint();
     } else if (shape === 'flower') {
-      g.fillStyle = color;
+      g.fillStyle = col;
       for (var f = 0; f < 5; f++) {
         var fa = -Math.PI / 2 + f * Math.PI * 2 / 5;
         g.beginPath();
@@ -1015,8 +1032,56 @@ import * as THREE from './vendor/three.module.js';
       }
       g.beginPath();
       g.arc(0, 0, r * 0.3, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(255,255,255,.85)';
+      g.fillStyle = hexToRgba('#FFFFFF', (typeof alpha === 'number' ? alpha : 1) * 0.85);
       g.fill();
+    } else if (shape === 'square') {
+      var sq = r * 0.86;
+      g.beginPath();
+      g.rect(-sq, -sq, sq * 2, sq * 2);
+      paint();
+    } else if (shape === 'diamond') {
+      g.beginPath();
+      g.moveTo(0, -r);
+      g.lineTo(r * 0.78, 0);
+      g.lineTo(0, r);
+      g.lineTo(-r * 0.78, 0);
+      g.closePath(); paint();
+    } else if (shape === 'cross') {
+      var cw = r * 0.34, cl = r * 0.95;
+      g.beginPath();
+      g.moveTo(-cw, -cl); g.lineTo(cw, -cl); g.lineTo(cw, -cw);
+      g.lineTo(cl, -cw); g.lineTo(cl, cw); g.lineTo(cw, cw);
+      g.lineTo(cw, cl); g.lineTo(-cw, cl); g.lineTo(-cw, cw);
+      g.lineTo(-cl, cw); g.lineTo(-cl, -cw); g.lineTo(-cw, -cw);
+      g.closePath(); paint();
+    } else if (shape === 'moon') {
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.arc(r * 0.42, -r * 0.16, r * 0.86, 0, Math.PI * 2, true);
+      g.closePath();
+      if (fill) { g.fillStyle = col; g.fill('evenodd'); }
+      else { g.strokeStyle = col; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); }
+    } else if (shape === 'cloud') {
+      g.beginPath();
+      g.arc(-r * 0.42, r * 0.1, r * 0.46, 0, Math.PI * 2);
+      g.arc(0, -r * 0.22, r * 0.56, 0, Math.PI * 2);
+      g.arc(r * 0.46, r * 0.12, r * 0.44, 0, Math.PI * 2);
+      g.rect(-r * 0.42, r * 0.1, r * 0.88, r * 0.46);
+      if (fill) { g.fillStyle = col; g.fill(); }
+      else { g.strokeStyle = col; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); }
+    } else if (shape === 'note') {
+      g.beginPath();
+      g.ellipse(-r * 0.28, r * 0.52, r * 0.42, r * 0.32, -0.35, 0, Math.PI * 2);
+      if (fill) { g.fillStyle = col; g.fill(); }
+      else { g.strokeStyle = col; g.lineWidth = lw; g.stroke(); }
+      g.beginPath();
+      g.moveTo(r * 0.08, r * 0.5);
+      g.lineTo(r * 0.08, -r * 0.86);
+      g.lineTo(r * 0.62, -r * 0.62);
+      g.lineTo(r * 0.62, -r * 0.2);
+      g.strokeStyle = col; g.lineWidth = Math.max(2, r * 0.2);
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      g.stroke();
     } else { // dot
       g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); paint();
     }
@@ -1038,7 +1103,8 @@ import * as THREE from './vendor/three.module.js';
       var it = arr[i];
       if (!it || typeof it.x !== 'number' || typeof it.y !== 'number') continue;
       drawDecorShape(g, it.shape, it.x * W, it.y * H, it.r * H,
-        it.color, it.fill !== false, it.strokeW);
+        it.color, it.fill !== false, it.strokeW,
+        it.rot || 0, it.alpha === undefined ? 1 : it.alpha);
     }
 
     var tex = new THREE.CanvasTexture(cv);
@@ -1072,29 +1138,13 @@ import * as THREE from './vendor/three.module.js';
     mat.needsUpdate = true;
   }
 
-  // 「装饰」按钮：跳到独立的装饰编辑页
-  // 指针和遥控器确认键（app.js 派发 click）都要能进
-  if (decorBtn) {
-    var decorBtnFromPointer = false;
-    decorBtn.addEventListener('pointerdown', function (e) {
-      decorBtnFromPointer = true;
-      e.preventDefault();
-      location.href = 'claw-decor.html';
-    });
-    decorBtn.addEventListener('click', function (e) {
-      e.preventDefault();
-      if (decorBtnFromPointer) { decorBtnFromPointer = false; return; }
-      location.href = 'claw-decor.html';
-    });
-  }
-
   // 启动时把已保存的自定义贴花应用到四面墙
   function applyAllDecor() {
     for (var w in wallDecalMats) applyWallTexture(w);
   }
 
-  // 从装饰编辑页返回时刷新：WebView 若走页面缓存（bfcache）不会重新执行 boot，
-  // 这里重新读一次 localStorage 并重绘四面墙纹理，保证编辑结果立刻生效。
+  // 从绘图游戏返回时刷新：WebView 若走页面缓存（bfcache）不会重新执行 boot，
+  // 这里重新读一次 localStorage 并重绘四面墙纹理，保证绘图结果立刻生效。
   function reloadDecor() {
     decorData = loadDecor();
     applyAllDecor();
