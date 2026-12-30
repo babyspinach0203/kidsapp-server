@@ -15,7 +15,7 @@
   --danger-soft:#FFECEC;
   --shadow:0 8px 20px rgba(60,60,120,.1);
   --shadow-ink:0 6px 14px rgba(91,75,224,.35);
-  --ctl:7.6vh;          /* 控件统一尺寸 */
+  --ctl:min(7.6vh,8vw);          /* 控件统一尺寸 */
   --gap:.8vw;
 }
 
@@ -75,12 +75,14 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 
 /* 旋转角度输入框（画布上方） */
 .drot{position:absolute;top:1.2vh;left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:.6vw;z-index:5;
+  width:max-content;max-width:96vw;
+  display:flex;align-items:center;gap:.5vw;z-index:5;
   background:rgba(255,255,255,.92);border-radius:999px;
-  padding:.6vh 1.4vw;box-shadow:0 4px 14px rgba(60,60,120,.16);
+  padding:.6vh 1.1vw;box-shadow:0 4px 14px rgba(60,60,120,.16);
   font-size:1.9vh;font-weight:800;color:var(--ink);
   touch-action:manipulation}
 .drot[hidden]{display:none}
+.drot-label{white-space:nowrap}
 .drot input{width:8ch;height:3.8vh;border:0;border-radius:10px;background:var(--soft);
   color:var(--ink);font:inherit;font-weight:800;text-align:center;outline:none;
   box-sizing:border-box;padding:0 .4ch}
@@ -90,41 +92,34 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 .drot-step svg{width:62%;height:62%}
 .drot-step:active{transform:scale(.9)}
 
-/* ---------- 底部工具栏：只有图标 ---------- */
-.dtools{flex:0 0 auto;display:flex;align-items:center;gap:var(--gap);
-  background:var(--card);border-radius:20px;padding:1vh 1.1vw;
-  box-shadow:var(--shadow);overflow-x:auto;overflow-y:hidden}
-.dtools::-webkit-scrollbar{height:6px}
-.dtools::-webkit-scrollbar-thumb{background:rgba(91,75,224,.25);border-radius:3px}
-.dtools-spacer{flex:1 1 auto;min-width:.4vw}
+/* ---------- 底部工具栏：图标 + 文字，按对象 / 组合 / 全局分组 ---------- */
+.dtools{flex:0 0 auto;display:flex;align-items:center;gap:.6vw;
+  background:var(--card);border-radius:20px;padding:.7vh .9vw;
+  box-shadow:var(--shadow);overflow:hidden}
+.dtool-group{display:flex;align-items:center;gap:.55vw;flex:0 0 auto}
+.dtool-sep{width:1px;height:5.6vh;background:rgba(91,75,224,.16);flex:0 0 auto}
+.dtools-spacer{flex:1 1 auto;min-width:.3vw}
 
-/* 工具图标 */
-.dtool{display:flex;align-items:center;justify-content:center;
-  width:var(--ctl);height:var(--ctl);border-radius:14px;
-  color:var(--ink);background:var(--soft);cursor:pointer;
-  transition:transform .1s,background .1s;flex:0 0 auto}
-.dtool svg{width:3.6vh;height:3.6vh}
-.dtool:active{transform:scale(.94)}
-.dtool.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
+/* 工具按钮：统一图标 + 文字标签 */
+.dtool,.dbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:.25vh;width:calc(var(--ctl) * 1.12);height:var(--ctl);padding:0;border-radius:16px;
+  color:var(--ink);background:var(--soft);cursor:pointer;flex:0 0 auto;
+  font-family:inherit;font-size:clamp(10px,1.55vh,15px);font-weight:800;line-height:1;
+  white-space:nowrap;transition:transform .1s,background .1s,box-shadow .1s}
+.dtool svg,.dbtn svg{width:3.1vh;height:3.1vh;flex:0 0 auto}
+.dtool:active,.dbtn:active{transform:scale(.94)}
+.dtool.active,.dbtn.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
   box-shadow:var(--shadow-ink)}
 .dtool.danger{color:var(--danger);background:var(--danger-soft)}
 .dtool.danger.active{background:linear-gradient(135deg,#FF7A7E,var(--danger));color:#fff;
   box-shadow:0 6px 14px rgba(229,72,77,.35)}
 /* 未选中图案时，属性类图标置灰不可点 */
-.dtool.disabled{opacity:.38;pointer-events:none}
+.dtool.disabled,.dbtn.disabled{opacity:.48;pointer-events:none;box-shadow:none}
 
 /* 全局按钮：撤销 / 清空 / 完成 */
-.dbtn{display:inline-flex;align-items:center;justify-content:center;
-  width:var(--ctl);height:var(--ctl);padding:0;border-radius:50%;
-  color:#fff;background:linear-gradient(135deg,#7AA8FF,var(--ink-2));cursor:pointer;
-  box-shadow:0 6px 16px rgba(90,80,200,.3);transition:transform .12s;flex:0 0 auto}
-.dbtn svg{width:56%;height:56%}
-.dbtn:active{transform:scale(.96)}
-.dbtn.done{background:linear-gradient(135deg,#7BC67E,#4CAF50);
+.dbtn.ghost{background:var(--soft);color:var(--ink)}
+.dbtn.done{color:#fff;background:linear-gradient(135deg,#7BC67E,#4CAF50);
   box-shadow:0 6px 16px rgba(76,175,80,.35)}
-.dbtn.ghost{background:rgba(255,255,255,.85);color:var(--ink);
-  box-shadow:0 4px 12px rgba(60,60,120,.14)}
-.dbtn.disabled{opacity:.42;pointer-events:none}
 
 /* ---------- 编辑框（底部弹出） ---------- */
 .dsheet-mask{position:fixed;inset:0;background:rgba(40,40,80,.28);z-index:20}
@@ -158,7 +153,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
   touch-action:pan-y;overscroll-behavior:contain}
 .dsheet[hidden]{display:none}
 /* 打组编辑框内容较少，宽度收窄 */
-.dsheet.dsheet-group{width:min(70vw,460px)}
+.dsheet.dsheet-group{width:min(78vw,460px)}
 @keyframes dsheet-in{from{transform:translate(-50%,14px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
 
 .dsheet-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
@@ -199,8 +194,11 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 .dsheet-clip.disabled{opacity:.38;pointer-events:none;box-shadow:none}
 
 /* 编辑框内的面板 */
-.dpanel{display:flex;flex-direction:column;gap:1.2vh}
+.dpanel{display:flex;flex-direction:column;gap:1.4vh}
 .dpanel[hidden]{display:none}
+.dsection{display:flex;flex-direction:column;gap:.8vh}
+.dsection-title{font-size:1.55vh;font-weight:800;color:#8a8aa8;letter-spacing:.06em;
+  line-height:1.2;padding-left:.2vw}
 
 /* 形状选择：紧凑的两行小图标（随面板宽度自适应） */
 .dshapes{display:grid;grid-template-columns:repeat(6,minmax(0,6vh));justify-content:center;gap:.9vh 1.2vh}
@@ -219,20 +217,23 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
   box-shadow:none;border:2px dashed rgba(91,75,224,.35)}
 .dshape.dshape-add svg{width:44%;height:44%}
 
-/* 形状面板内的操作行：填充/描边 + 提升层级 / 存为形状 / 左右翻转 / 上下翻转（纯图标） */
-.dshape-tools{display:flex;align-items:stretch;gap:.8vw}
-.dshape-tools .dseg{flex:1.4 1 0;min-width:0;height:7.2vh}
-.dshape-tools .dseg-b{height:100%}
-.daction{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;
-  height:7.2vh;padding:0;border-radius:14px;
+/* 形状面板内的操作：外观（填充/描边）与调整（层级/存形状/翻转） */
+.dseg-labeled{display:flex;gap:.8vw}
+.dseg-labeled .dseg-b{flex:1 1 0;min-width:0;height:6.8vh;border-radius:14px;
+  flex-direction:column;gap:.25vh;font-size:clamp(10px,1.55vh,14px);font-weight:800;line-height:1}
+.dseg-labeled .dseg-b svg{width:2.9vh;height:2.9vh}
+.daction-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8vw}
+.daction{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3vh;
+  min-width:0;height:7.2vh;padding:0;border-radius:14px;
   color:var(--ink);background:var(--soft);cursor:pointer;
+  font-size:clamp(10px,1.45vh,14px);font-weight:800;line-height:1;white-space:nowrap;
   transition:transform .1s,background .1s}
-.daction svg{width:3.3vh;height:3.3vh}
+.daction svg{width:3vh;height:3vh;flex:0 0 auto}
 .daction:active{transform:scale(.94)}
 .daction.disabled{opacity:.38;pointer-events:none}
 #saveShapeBtn{background:rgba(91,75,224,.13)}
-/* 成组图案禁用填充/描边切换和描边宽度 */
-.dshape-tools .dseg.disabled,.drow.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
+/* 成组图案禁用填充/描边切换、线宽和调整 */
+.dseg.disabled,.drow.disabled,.daction-grid.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
 
 /* 颜色 */
 /* 成组图案禁用改色，仅保留透明度调整 */
@@ -263,6 +264,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 
 /* 滑块 */
 .drow{display:flex;align-items:center;gap:1vw}
+.drow[hidden]{display:none}
 .drow label{display:flex;align-items:center;justify-content:center;
   width:6.4vh;height:6.4vh;border-radius:14px;color:var(--ink);background:var(--soft);
   flex:0 0 auto}
@@ -271,10 +273,11 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
   /* 只允许横向拖动滑块，禁止浏览器把它识别成页面滑动/切页手势 */
   touch-action:pan-y;
   -webkit-user-drag:none}
+.drow .drow-name{font-size:1.65vh;font-weight:800;color:var(--ink);flex:0 0 auto;white-space:nowrap}
 .drow .dval{font-size:2vh;font-weight:800;color:var(--ink);flex:0 0 3em;text-align:right}
 
-/* 填充 / 描边 / 删除 */
-.dseg{display:flex;gap:.9vw}
+/* 填充 / 描边 */
+.dseg{display:flex;gap:.8vw}
 .dseg-b{flex:1;display:flex;align-items:center;justify-content:center;
   height:7.6vh;border-radius:14px;
   color:var(--ink);background:var(--soft);cursor:pointer;
@@ -290,12 +293,42 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 .dempty{font-size:1.75vh;color:#7a7aa0;line-height:1.5;text-align:center;padding:.8vh 1.4vw;
   background:var(--soft);border-radius:12px}
 
-/* 打组面板：只保留对齐图标 */
-.dalign-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8vh 1vw}
-.dalign{display:flex;align-items:center;justify-content:center;gap:.5vw;
-  height:5.2vh;border-radius:14px;color:var(--ink);background:var(--soft);
-  font-size:1.7vh;font-weight:800;cursor:pointer;white-space:nowrap;
+/* 打组面板：对齐按钮（图标 + 文字） */
+.dalign-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8vh .8vw}
+.dalign{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25vh;
+  height:7.6vh;border-radius:14px;color:var(--ink);background:var(--soft);
+  font-size:clamp(10px,1.5vh,14px);font-weight:800;line-height:1;cursor:pointer;white-space:nowrap;
   transition:transform .1s,background .1s}
-.dalign svg{width:3.4vh;height:3.4vh;flex:0 0 auto}
+.dalign svg{width:2.9vh;height:2.9vh;flex:0 0 auto}
 .dalign:active{transform:scale(.96)}
 .dalign.disabled{opacity:.38;pointer-events:none}
+
+/* ---------- 窄屏适配 ---------- */
+/* 竖屏 / 窄平板：底部工具栏改为两行，编辑与组合一行，全局动作单独一行 */
+@media (max-width:680px){
+  .dtools{display:grid;grid-template-columns:minmax(0,2.05fr) minmax(0,1fr);
+    gap:.7vh .8vw;padding:.8vh .9vw;border-radius:18px;overflow:visible}
+  .dtool-sep,.dtools-spacer{display:none}
+  .dtool-group{gap:.5vw;min-width:0;flex:1 1 auto}
+  .dtool-group[data-group="object"],
+  .dtool-group[data-group="combine"]{width:100%}
+  .dtool-group[data-group="object"] .dtool,
+  .dtool-group[data-group="combine"] .dtool{flex:1 1 0;width:0;min-width:0}
+  .dtool-group[data-group="combine"]{padding-left:.9vw;border-left:1px solid rgba(91,75,224,.16)}
+  .dtool-group[data-group="global"]{grid-column:1 / -1;display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:.9vw;width:100%;max-width:290px;margin:0 auto;flex:none}
+  .dtool-group[data-group="global"] .dbtn{width:100%;min-width:0}
+  .dhint{max-width:92%;white-space:normal;text-align:center;line-height:1.35;font-size:1.8vh}
+  .dtool,.dbtn{height:min(6.4vh,52px);min-height:46px;border-radius:14px;font-size:clamp(10px,1.6vh,13px)}
+  .dtool svg,.dbtn svg{width:2.9vh;height:2.9vh;min-width:18px;min-height:18px}
+  .daction{height:6.8vh}
+  .daction svg{width:2.8vh;height:2.8vh}
+}
+/* 横屏矮屏（如手机横放）：保持单行紧凑 */
+@media (max-height:520px) and (min-width:681px){
+  :root{--ctl:min(9.8vh,8vw)}
+  .dtools{padding:.6vh .8vw}
+  .dtool,.dbtn{border-radius:12px;gap:.1vh}
+  .dtool svg,.dbtn svg{width:2.8vh;height:2.8vh}
+  .dtool-sep{height:4.4vh}
+}
