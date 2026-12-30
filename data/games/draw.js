@@ -518,6 +518,49 @@
     return null;
   }
 
+  // 深拷贝挖空描述：嵌套保存裁切板自身的挖空（透明区域不能再参与裁切）
+  function cloneCuts(cuts) {
+    if (!Array.isArray(cuts)) return [];
+    var out = [];
+    for (var i = 0; i < cuts.length; i++) {
+      var c = cuts[i], copy = {};
+      for (var k in c) {
+        if (!Object.prototype.hasOwnProperty.call(c, k) || k === 'cuts') continue;
+        copy[k] = c[k];
+      }
+      if (c.cuts && c.cuts.length) copy.cuts = cloneCuts(c.cuts);
+      out.push(copy);
+    }
+    return out;
+  }
+
+  // 把“某图形本地坐标系里的挖空描述”递归展开为世界坐标下的挖空轮廓。
+  // cuts 里某个裁切板自身可能带 cuts，展开时按裁切板当前的位置/大小/角度/翻转继续换算，
+  // 渲染和紧致包围盒只需处理展开后的扁平轮廓（嵌套轮廓挂在 cuts 上递归挖空）。
+  function expandCuts(cuts, ox, oy, R, rotOwner, fx, fy) {
+    var out = [];
+    if (!cuts || !cuts.length) return out;
+    var rad = (rotOwner || 0) * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    var s = fx * fy;
+    for (var i = 0; i < cuts.length; i++) {
+      var c = cuts[i];
+      var lx = fx * c.dx * R, ly = fy * c.dy * R;
+      var x = ox + lx * cos - ly * sin;
+      var y = oy + lx * sin + ly * cos;
+      var r = c.rr * R;
+      var rot = (rotOwner || 0) + s * (c.rot || 0);
+      var cfx = fx * (c.fx === undefined ? 1 : c.fx);
+      var cfy = fy * (c.fy === undefined ? 1 : c.fy);
+      var m = {
+        shape: c.shape, x: x, y: y, r: r, rot: rot, strokeW: 0.06,
+        flipX: cfx === -1, flipY: cfy === -1
+      };
+      if (c.cuts && c.cuts.length) m.cuts = expandCuts(c.cuts, x, y, r, rot, cfx, cfy);
+      out.push(m);
+    }
+    return out;
+  }
+
   // 裁切后的紧致本地包围盒缓存：key -> [minX, minY, maxX, maxY]（单位为 r 的倍数）
   var cutBoxCache = {};
   // 把形状（含挖空）栅格化后扫描实际占用像素，重新计算裁切后剩余的占用空间
@@ -535,14 +578,26 @@
     drawShape(g, it.shape, cx, cy, Rr, '#000000', it.fill !== false, it.strokeW || 0.06,
       0, 1, false, fx === -1, fy === -1);
     g.globalCompositeOperation = 'destination-out';
-    var s = fx * fy;
-    for (var i = 0; i < cuts.length; i++) {
-      var c = cuts[i];
-      var cfx = fx * (c.fx === undefined ? 1 : c.fx);
-      var cfy = fy * (c.fy === undefined ? 1 : c.fy);
-      drawShape(g, c.shape, cx + fx * c.dx * Rr, cy + fy * c.dy * Rr, c.rr * Rr,
-        '#FFFFFF', true, 0.06, s * (c.rot || 0), 1, true, cfx === -1, cfy === -1);
+    var expanded = expandCuts(cuts, cx, cy, Rr, 0, fx, fy);
+    var smallRenderer = null;
+    for (var i = 0; i < expanded.length; i++) {
+      var m = expanded[i];
+      if (m.cuts && m.cuts.length) {
+        if (!smallRenderer) smallRenderer = createMaskSilhouetteRenderer(S, S, 1);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'destination-out';
+        g.globalAlpha = 1;
+        g.drawImage(smallRenderer.render(m, 0), 0, 0);
+      } else {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'destination-out';
+        g.globalAlpha = 1;
+        drawShape(g, m.shape, m.x, m.y, m.r, '#FFFFFF', true, m.strokeW || 0.06,
+          m.rot || 0, 1, true, !!m.flipX, !!m.flipY);
+      }
     }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
     var data;
     try { data = g.getImageData(0, 0, S, S).data; } catch (err) { return null; }
@@ -1420,11 +1475,59 @@
     ctx.restore();
   }
 
+  // 把单个挖空轮廓（可能自带嵌套挖空）渲染成独立蒙版画布。
+  // 多个裁切板先各自渲染再合并，避免 A 的透明区域把 B 的轮廓也擦掉。
+  function createMaskSilhouetteRenderer(width, height, scale) {
+    var pool = [];
+    function slot(depth) {
+      while (pool.length <= depth) {
+        var cv = document.createElement('canvas');
+        cv.width = width;
+        cv.height = height;
+        pool.push({ canvas: cv, ctx: cv.getContext('2d') });
+      }
+      return pool[depth];
+    }
+    function render(mask, depth) {
+      depth = depth || 0;
+      var s = slot(depth), g = s.ctx;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+      g.clearRect(0, 0, width, height);
+      g.setTransform(scale, 0, 0, scale, 0, 0);
+      drawShape(g, mask.shape, mask.x, mask.y, mask.r, '#FFFFFF', true, mask.strokeW || 0.06,
+        mask.rot || 0, 1, true, !!mask.flipX, !!mask.flipY);
+      var holes = mask.cuts;
+      if (holes && holes.length) {
+        for (var i = 0; i < holes.length; i++) {
+          var holeCanvas = render(holes[i], depth + 1);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.globalCompositeOperation = 'destination-out';
+          g.globalAlpha = 1;
+          g.drawImage(holeCanvas, 0, 0);
+          g.globalCompositeOperation = 'source-over';
+        }
+      }
+      return s.canvas;
+    }
+    return { render: render };
+  }
+  var clipMaskRenderer = null, clipMaskRendererKey = '';
+  function getClipMaskRenderer(bw, bh, scale) {
+    var key = bw + 'x' + bh + '@' + scale;
+    if (!clipMaskRenderer || clipMaskRendererKey !== key) {
+      clipMaskRenderer = createMaskSilhouetteRenderer(bw, bh, scale);
+      clipMaskRendererKey = key;
+    }
+    return clipMaskRenderer;
+  }
+
   // 裁切渲染：内容画到离屏画布 A，裁切板轮廓（多段图形先合并）画到离屏画布 B，
   // 再用一次 destination-out 从 A 中挖掉裁切板轮廓区域（被裁切图形只显示在裁切板轮廓外）
   var clipScratch = null, clipScratchCtx = null;
   var clipMaskScratch = null, clipMaskScratchCtx = null;
-  // masks：画布 CSS 像素坐标下的裁切板轮廓列表 [{ shape, x, y, r, rot, strokeW }]
+  // masks：画布 CSS 像素坐标下的裁切板轮廓列表 [{ shape, x, y, r, rot, strokeW, cuts? }]
   function drawShapeWithCutouts(it, masks, targetCtx) {
     if (!masks.length) return;
     var bw = canvas.width, bh = canvas.height;
@@ -1446,16 +1549,26 @@
     var dpr = bw / Math.max(1, cssW);
     var g = clipScratchCtx;
     var mg = clipMaskScratchCtx;
-    // 裁切板轮廓（合并挖空区域）
+    // 裁切板轮廓（合并挖空区域；裁切板自身被裁切过的透明部分不参与裁切）
     mg.setTransform(1, 0, 0, 1, 0, 0);
     mg.globalCompositeOperation = 'source-over';
     mg.globalAlpha = 1;
     mg.clearRect(0, 0, bw, bh);
-    mg.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (var mi = 0; mi < masks.length; mi++) {
       var m = masks[mi];
-      drawShape(mg, m.shape, m.x, m.y, m.r, '#FFFFFF', true, m.strokeW || 0.06, m.rot || 0, 1, true,
-        !!m.flipX, !!m.flipY);
+      if (m.cuts && m.cuts.length) {
+        var sil = getClipMaskRenderer(bw, bh, dpr).render(m, 0);
+        mg.setTransform(1, 0, 0, 1, 0, 0);
+        mg.globalCompositeOperation = 'source-over';
+        mg.globalAlpha = 1;
+        mg.drawImage(sil, 0, 0);
+      } else {
+        mg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mg.globalCompositeOperation = 'source-over';
+        mg.globalAlpha = 1;
+        drawShape(mg, m.shape, m.x, m.y, m.r, '#FFFFFF', true, m.strokeW || 0.06, m.rot || 0, 1, true,
+          !!m.flipX, !!m.flipY);
+      }
     }
     // 内容图形
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -1484,26 +1597,8 @@
   // 单个图形的裁切挖空：cut 存的是相对当前图形本地坐标的位置/大小/角度，随图形一起变换
   function itemCutMasks(it) {
     var R = it.r * cssH, ox = it.x * cssW, oy = it.y * cssH;
-    var base = (it.rot || 0) * Math.PI / 180, cos = Math.cos(base), sin = Math.sin(base);
-    var fx = it.flipX ? -1 : 1, fy = it.flipY ? -1 : 1, s = fx * fy;
-    var out = [], cuts = it.cuts || [];
-    for (var i = 0; i < cuts.length; i++) {
-      var c = cuts[i];
-      var lx = fx * c.dx * R, ly = fy * c.dy * R;
-      var cfx = fx * (c.fx === undefined ? 1 : c.fx);
-      var cfy = fy * (c.fy === undefined ? 1 : c.fy);
-      out.push({
-        shape: c.shape,
-        x: ox + lx * cos - ly * sin,
-        y: oy + lx * sin + ly * cos,
-        r: c.rr * R,
-        rot: (it.rot || 0) + s * (c.rot || 0),
-        strokeW: 0.06,
-        flipX: cfx === -1,
-        flipY: cfy === -1
-      });
-    }
-    return out;
+    var fx = it.flipX ? -1 : 1, fy = it.flipY ? -1 : 1;
+    return expandCuts(it.cuts || [], ox, oy, R, it.rot || 0, fx, fy);
   }
 
   function render() {
@@ -2092,11 +2187,16 @@
     if (picked.length < 2) return false;
     var mask = picked[picked.length - 1];
     var contents = picked.slice(0, picked.length - 1);
+    // 裁切板自身可能已经被裁切过：把它自己的挖空一并记录下来，
+    // 这些透明区域不能再参与本次裁切
+    var maskCuts = itemLocalCuts(mask);
+    var maskNested = maskCuts && maskCuts.length ? cloneCuts(maskCuts) : null;
     pushUndo();
     for (var k = 0; k < contents.length; k++) {
       var it = contents[k];
       var cut = clipCutFrom(it, mask);
       if (!cut) continue;
+      if (maskNested) cut.cuts = cloneCuts(maskNested);
       if (!Array.isArray(it.cuts)) it.cuts = [];
       it.cuts.push(cut);
       delete it.clipMask;
@@ -2233,12 +2333,7 @@
       cp.id = nid;
       if (newGidVal) cp.gid = newGidVal;
       if (Array.isArray(src.cuts)) {
-        cp.cuts = [];
-        for (var cj = 0; cj < src.cuts.length; cj++) {
-          var c = src.cuts[cj], cCopy = {};
-          for (var ck in c) if (Object.prototype.hasOwnProperty.call(c, ck)) cCopy[ck] = c[ck];
-          cp.cuts.push(cCopy);
-        }
+        cp.cuts = cloneCuts(src.cuts);
       }
       cp.x = clamp01(cp.x + offX);
       cp.y = clamp01(cp.y + offY);
