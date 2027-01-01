@@ -432,10 +432,18 @@
     for (var ii = 0; ii < grp.length; ii++) {
       var it = grp[ii];
       if (it.clipMask && activeMasks[it.id]) continue;
-      if (it.cuts && it.cuts.length) { drawShapeWithCutouts(it, itemCutMasks(it), fg); continue; }
+      if (it.cuts && it.cuts.length) {
+        drawShapeWithCutouts(it, itemCutMasks(it), fg);
+        if (it.paint && it.paint.length) drawItemPaint(it, fg, full.width, full.height, dpr, clipMaskScratch);
+        continue;
+      }
       if (it.clipTo) {
         var maskIt = findItem(it.clipTo);
-        if (maskIt && maskIt.clipMask) { drawClippedShape(it, maskIt, fg); continue; }
+        if (maskIt && maskIt.clipMask) {
+          drawClippedShape(it, maskIt, fg);
+          if (it.paint && it.paint.length) drawItemPaint(it, fg, full.width, full.height, dpr, clipMaskScratch);
+          continue;
+        }
       }
       drawShape(fg, it.shape, it.x * cssW, it.y * cssH, it.r * cssH, it.color,
         it.fill !== false, it.strokeW, it.rot || 0, it.alpha === undefined ? 1 : it.alpha,
@@ -1670,7 +1678,7 @@
   // 图形范围内擦色，擦除操作本身不会在轮廓外产生可见像素，不裁也没问题，裁一下更省心）。
   var paintScratch = null, paintScratchCtx = null;
   var paintMaskScratch = null, paintMaskScratchCtx = null;
-  function drawItemPaint(it, targetCtx, bw, bh, dpr) {
+  function drawItemPaint(it, targetCtx, bw, bh, dpr, holesCanvas) {
     var strokes = it.paint;
     if (!strokes || !strokes.length) return;
     if (!paintScratch) paintScratch = document.createElement('canvas');
@@ -1731,6 +1739,11 @@
     pg.globalCompositeOperation = 'destination-in';
     pg.globalAlpha = 1;
     pg.drawImage(paintMaskScratch, 0, 0);
+    // 图形被裁切挖空后，挖空的部分不再属于这个图形，涂色也不该留在那片区域里
+    if (holesCanvas) {
+      pg.globalCompositeOperation = 'destination-out';
+      pg.drawImage(holesCanvas, 0, 0);
+    }
     pg.globalCompositeOperation = 'source-over';
     (targetCtx || ctx).drawImage(paintScratch, 0, 0, cssW, cssH);
   }
@@ -1765,11 +1778,16 @@
       if (it.clipMask && activeMasks[it.id]) continue;
       if (it.cuts && it.cuts.length) {
         drawShapeWithCutouts(it, itemCutMasks(it));
+        if (it.paint && it.paint.length) drawItemPaint(it, ctx, canvas.width, canvas.height, paintDpr, clipMaskScratch);
         continue;
       }
       if (it.clipTo) {
         var maskIt = findItem(it.clipTo);
-        if (maskIt && maskIt.clipMask) { drawClippedShape(it, maskIt); continue; }
+        if (maskIt && maskIt.clipMask) {
+          drawClippedShape(it, maskIt);
+          if (it.paint && it.paint.length) drawItemPaint(it, ctx, canvas.width, canvas.height, paintDpr, clipMaskScratch);
+          continue;
+        }
       }
       drawShape(ctx, it.shape, cx, cy, r, it.color, it.fill !== false, it.strokeW,
         it.rot || 0, it.alpha === undefined ? 1 : it.alpha, false, !!it.flipX, !!it.flipY);
@@ -2338,6 +2356,13 @@
 
   // 裁切：把多选中的图形生成裁切结果——最上层图形作为裁切板，其余图形被挖空成独立图形
   // 裁切板自身不再保留；裁切板相对被裁切图形的位置以本地坐标记录，随图形一起移动/缩放/旋转
+  function circlesOverlap(it, mask) {
+    var wx = (mask.x - it.x) * cssW, wy = (mask.y - it.y) * cssH;
+    var dist = Math.sqrt(wx * wx + wy * wy);
+    var r1 = (it.r || 0) * cssH, r2 = (mask.r || 0) * cssH;
+    return dist < (r1 + r2);
+  }
+
   function doClip() {
     var arr = wallItems();
     var picked = [];
@@ -2347,6 +2372,13 @@
     if (picked.length < 2) return false;
     var mask = picked[picked.length - 1];
     var contents = picked.slice(0, picked.length - 1);
+    // 裁切前先看裁切板是否真的和至少一个图形挨到一起；完全没碰到的话直接裁切
+    // 只会让裁切板凭空消失、被裁图形却毫无变化，对孩子来说像是无缘无故少了一个图案
+    var touches = false;
+    for (var c = 0; c < contents.length; c++) {
+      if (circlesOverlap(contents[c], mask)) { touches = true; break; }
+    }
+    if (!touches) return false;
     // 裁切板自身可能已经被裁切过：把它自己的挖空一并记录下来，
     // 这些透明区域不能再参与本次裁切
     var maskCuts = itemLocalCuts(mask);
@@ -2476,8 +2508,12 @@
     var grp = groupOf(sel.id);
     if (!grp.length) return;
     pushUndo();
-    var offX = sel.x > 0.72 ? -0.04 : 0.04;
-    var offY = sel.y > 0.72 ? -0.04 : 0.04;
+    // 复制的偏移量按所选图形（或整组）的实际大小来算，避免大图形复制出来几乎完全重叠、看不出新增了一份
+    var dupBox = unionItemBoxes(grp);
+    var offX = clamp((dupBox.maxX - dupBox.minX) / cssW * 0.32, 0.04, 0.22);
+    var offY = clamp((dupBox.maxY - dupBox.minY) / cssH * 0.32, 0.04, 0.22);
+    if (sel.x > 0.72) offX = -offX;
+    if (sel.y > 0.72) offY = -offY;
     var newGidVal = sel.gid ? newGid() : null;
     var idMap = {}, pairs = [];
     for (var i = 0; i < grp.length; i++) {
@@ -3737,7 +3773,18 @@
     sheetClip.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       if (sheetClip.classList.contains('disabled')) return;
-      if (doClip()) closeSheetAndMulti();
+      if (doClip()) { closeSheetAndMulti(); return; }
+      // 两个图形完全没碰到：裁切板凭空消失、另一个却毫无变化会让孩子以为出了故障，
+      // 这里什么都不改，只用抖动 + 提示文字 + 提示音告诉TA再靠近点试试
+      var span = sheetClip.querySelector('span');
+      var old = span ? span.textContent : '';
+      if (span) span.textContent = '没碰到，靠近点';
+      sheetClip.classList.add('dsheet-clip-shake');
+      playTone(260, 0.12, 'sine', 0.16);
+      setTimeout(function () {
+        sheetClip.classList.remove('dsheet-clip-shake');
+        if (span) span.textContent = old || '裁切';
+      }, 1100);
     });
   }
 
