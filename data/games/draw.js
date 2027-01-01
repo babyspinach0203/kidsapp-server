@@ -37,6 +37,30 @@
     crayon: { w: 0.10, alpha: 0.92 },
     eraser: { w: 0.22, alpha: 1 }
   };
+  // ---------- 轻量音效：新增/涂色/删除时的小反馈音，合成音色，不依赖音频文件 ----------
+  var sfxCtx = null;
+  function playTone(freq, dur, type, gain) {
+    try {
+      sfxCtx = sfxCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (sfxCtx.state === 'suspended') sfxCtx.resume();
+      var t0 = sfxCtx.currentTime;
+      var o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain || 0.22, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(sfxCtx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  function sfxAdd() {
+    playTone(660, 0.12, 'triangle');
+    setTimeout(function () { playTone(880, 0.14, 'triangle'); }, 60);
+  }
+  function sfxPaint() { playTone(520, 0.09, 'sine', 0.12); }
+  function sfxDelete() { playTone(220, 0.16, 'sine', 0.18); }
+
   var PAINT_MIN_DIST = 2.2;   // 涂色描点最小间距（CSS 像素），避免记录过密
   var PAINT_MAX_STROKES = 200; // 单个图形最多保留的涂色笔画数，超出时丢弃最早的一笔
   var PAINT_MAX_PTS = 600;    // 单笔最多记录的点数，避免一笔画太久导致数据过大
@@ -2581,6 +2605,7 @@
     if (!paintActive) return;
     paintActive = null;
     saveDecor();
+    sfxPaint();
     render();
   }
 
@@ -3131,6 +3156,16 @@
     return { x: x, y: y, overCanvas: over };
   }
 
+  // 轻点形状图标（不拖动）时的落点：画布中间附近，随机小范围偏移，
+  // 避免连续点击同一个图标时新图案完全重叠在一起
+  function randomDropPos() {
+    var margin = ADD_SHAPE_R * Math.max(1, cssH) * 1.05 + 2;
+    var spread = Math.min(cssW, cssH) * 0.22;
+    var x = clamp(cssW / 2 + (Math.random() - 0.5) * spread, margin, Math.max(margin, cssW - margin));
+    var y = clamp(cssH / 2 + (Math.random() - 0.5) * spread, margin, Math.max(margin, cssH - margin));
+    return { x: x, y: y };
+  }
+
   function addShapeOnCanvas(shape, px, py, color) {
     pushUndo();
     snapGuides = [];
@@ -3149,6 +3184,7 @@
     wallItems().push(item);
     selId = item.id;
     saveDecor();
+    sfxAdd();
     render();
   }
 
@@ -3202,7 +3238,13 @@
           }
           if (cancelled) return;
           var grp = selGroup();
-          if (!grp.length) return;
+          if (!grp.length) {
+            // 没有选中任何图案时，轻点形状直接把它加到画布中间附近，
+            // 免得小朋友不知道要「拖」才能新增，点了却什么都没发生
+            var dp = randomDropPos();
+            addShapeOnCanvas(shape, dp.x, dp.y, ds.color);
+            return;
+          }
           pushUndo();
           for (var gi = 0; gi < grp.length; gi++) grp[gi].shape = shape;
           saveDecor();
@@ -3476,6 +3518,7 @@
     selId = null;
     resetCycle();
     saveDecor();
+    sfxDelete();
     render();
   }
 
@@ -3771,7 +3814,12 @@
   doneBtn.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     saveDecor();
-    location.href = 'index.html';
+    var hasArt = WALLS.some(function (w) { return (decorData[w] || []).length > 0; });
+    if (window.KidsFX && hasArt) {
+      KidsFX.celebrate('太棒了！', function () { location.href = 'index.html'; }, 1400);
+    } else {
+      location.href = 'index.html';
+    }
   });
 
   // ---------- 旋转角度输入框 ----------
