@@ -30,6 +30,16 @@
   var ROT_HANDLE_ARM = 40;   // 旋转手柄伸出选中框的长度（CSS 像素）
   var ROT_HANDLE_HIT = 24;   // 旋转手柄命中半径（CSS 像素，触摸友好）
   var RESIZE_HANDLE_HIT = 18; // 缩放手柄命中半径（CSS 像素）
+  // 涂色工具：每种工具固定一种笔触效果（相对图形半径 R 的线宽/点径比例 + 透明度）
+  var PAINT_TOOLS = {
+    pencil: { w: 0.035, alpha: 1 },
+    brush: { w: 0.17, alpha: 0.4 },
+    crayon: { w: 0.10, alpha: 0.92 },
+    eraser: { w: 0.22, alpha: 1 }
+  };
+  var PAINT_MIN_DIST = 2.2;   // 涂色描点最小间距（CSS 像素），避免记录过密
+  var PAINT_MAX_STROKES = 200; // 单个图形最多保留的涂色笔画数，超出时丢弃最早的一笔
+  var PAINT_MAX_PTS = 600;    // 单笔最多记录的点数，避免一笔画太久导致数据过大
 
   // ---------- DOM ----------
   var stage = document.getElementById('stage');
@@ -66,10 +76,10 @@
     for (var i = 0; i < els.length; i++) PANELS[els[i].dataset.panel] = els[i];
   })();
   var PANEL_TITLES = {
-    shape: '形状', color: '颜色', group: '打组 / 裁切'
+    shape: '形状', color: '颜色', paint: '涂色', group: '打组 / 裁切'
   };
   // 需要选中图案才能用的工具（形状按钮始终可用：从面板拖拽新增图案 / 编辑选中图案形状）
-  var NEED_SEL = ['color', 'del'];
+  var NEED_SEL = ['color', 'paint', 'del'];
   var shapesEl = document.getElementById('shapes');
   var shapeImgInput = document.getElementById('shapeImgInput');
   var shapeGroupTip = document.getElementById('shapeGroupTip');
@@ -77,6 +87,12 @@
   var colorRow = document.getElementById('colorRow');
   var colorGroupTip = document.getElementById('colorGroupTip');
   var customColor = document.getElementById('customColor');
+  var paintBtn = document.getElementById('paintBtn');
+  var paintToolSeg = document.getElementById('paintToolSeg');
+  var paintColor = document.getElementById('paintColor');
+  var paintColorsEl = document.getElementById('paintColors');
+  var paintGroupTip = document.getElementById('paintGroupTip');
+  var paintClearBtn = document.getElementById('paintClearBtn');
   var fillSeg = document.getElementById('fillSeg');
   var strokeRow = document.getElementById('strokeRow');
   var strokeRange = document.getElementById('strokeRange');
@@ -127,6 +143,8 @@
   var pinch = null;          // 双指缩放：{ dist, midX, midY, zoom }
   var suppressUntilAllUp = false; // 双指手势结束后忽略剩余手指的抬起/点击
   var snapEnabled = true;    // 吸附对齐开关（默认开启）
+  var paintTool = 'pencil';  // 当前涂色工具：pencil / brush / crayon / eraser
+  var paintActive = null;    // 正在进行的涂色描边：{ id, pointerId, lastLx, lastLy }
 
   // ---------- 数据读写 ----------
   function emptyData() {
@@ -398,6 +416,7 @@
       drawShape(fg, it.shape, it.x * cssW, it.y * cssH, it.r * cssH, it.color,
         it.fill !== false, it.strokeW, it.rot || 0, it.alpha === undefined ? 1 : it.alpha,
         false, !!it.flipX, !!it.flipY);
+      if (it.paint && it.paint.length) drawItemPaint(it, fg, full.width, full.height, dpr);
     }
     // 裁剪到紧凑包围盒，输出透明背景图片
     var maxSide = 384;
@@ -530,6 +549,18 @@
       }
       if (c.cuts && c.cuts.length) copy.cuts = cloneCuts(c.cuts);
       out.push(copy);
+    }
+    return out;
+  }
+
+  // 深拷贝涂色笔画（结构与 cuts 类似：复制时需要独立副本，不能共享引用）
+  function clonePaintStrokes(strokes) {
+    if (!Array.isArray(strokes)) return [];
+    var out = [];
+    for (var i = 0; i < strokes.length; i++) {
+      var s = strokes[i], pts = [];
+      for (var j = 0; j < (s.pts || []).length; j++) pts.push({ u: s.pts[j].u, v: s.pts[j].v });
+      out.push({ tool: s.tool, color: s.color, alpha: s.alpha, w: s.w, pts: pts });
     }
     return out;
   }
@@ -1074,6 +1105,7 @@
   }
   function undo() {
     if (!undoStack.length) return;
+    paintActive = null;
     var op = undoStack.pop();
     try { decorData[op.wall] = JSON.parse(op.snapshot); } catch (e) {}
     if (op.wall !== curWall) { curWall = op.wall; syncWallButtons(); }
@@ -1601,6 +1633,89 @@
     return expandCuts(it.cuts || [], ox, oy, R, it.rot || 0, fx, fy);
   }
 
+  // ---------- 涂色（铅笔 / 画笔 / 蜡笔 / 橡皮） ----------
+  // 涂色笔画存在图形本地坐标（u, v 是相对半径 R 的比例，随图形一起移动/旋转/翻转/缩放），
+  // 橡皮本质是同一套笔画机制，只是用 destination-out 擦除而非叠色。
+  // 成组/裁切过的图形形状复杂多变（含挖空、嵌套裁切板），暂不支持涂色，解组后才能涂。
+  function canPaintItem(it) {
+    return !!(it && !it.gid && !(it.cuts && it.cuts.length) && !it.clipTo && !it.clipMask);
+  }
+
+  // 把涂色笔画画到离屏画布（仅含描边的笔触图层，不含底色图形），再整体叠加/擦除到目标图形上。
+  // 笔画叠好后用形状轮廓做一次 destination-in，裁掉画出轮廓外的部分（橡皮除外：橡皮只需要在
+  // 图形范围内擦色，擦除操作本身不会在轮廓外产生可见像素，不裁也没问题，裁一下更省心）。
+  var paintScratch = null, paintScratchCtx = null;
+  var paintMaskScratch = null, paintMaskScratchCtx = null;
+  function drawItemPaint(it, targetCtx, bw, bh, dpr) {
+    var strokes = it.paint;
+    if (!strokes || !strokes.length) return;
+    if (!paintScratch) paintScratch = document.createElement('canvas');
+    if (!paintMaskScratch) paintMaskScratch = document.createElement('canvas');
+    if (paintScratch.width !== bw || paintScratch.height !== bh) {
+      paintScratch.width = bw; paintScratch.height = bh;
+      paintScratchCtx = null;
+    }
+    if (paintMaskScratch.width !== bw || paintMaskScratch.height !== bh) {
+      paintMaskScratch.width = bw; paintMaskScratch.height = bh;
+      paintMaskScratchCtx = null;
+    }
+    if (!paintScratchCtx) paintScratchCtx = paintScratch.getContext('2d');
+    if (!paintMaskScratchCtx) paintMaskScratchCtx = paintMaskScratch.getContext('2d');
+    var pg = paintScratchCtx;
+    pg.setTransform(1, 0, 0, 1, 0, 0);
+    pg.globalCompositeOperation = 'source-over';
+    pg.globalAlpha = 1;
+    pg.clearRect(0, 0, bw, bh);
+    var R = it.r * cssH, ox = it.x * cssW, oy = it.y * cssH;
+    var rad = (it.rot || 0) * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    var fx = it.flipX ? -1 : 1, fy = it.flipY ? -1 : 1;
+    pg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pg.lineCap = 'round';
+    pg.lineJoin = 'round';
+    for (var i = 0; i < strokes.length; i++) {
+      var s = strokes[i];
+      var pts = s.pts;
+      if (!pts || pts.length < 1) continue;
+      var isEraser = s.tool === 'eraser';
+      pg.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
+      pg.strokeStyle = isEraser ? '#000' : hexToRgba(s.color, s.alpha);
+      pg.lineWidth = Math.max(1, s.w * R);
+      if (pts.length === 1) {
+        var p0 = localToWorld(pts[0], ox, oy, R, cos, sin, fx, fy);
+        pg.beginPath();
+        pg.arc(p0.x, p0.y, pg.lineWidth / 2, 0, Math.PI * 2);
+        pg.fillStyle = isEraser ? '#000' : hexToRgba(s.color, s.alpha);
+        pg.fill();
+        continue;
+      }
+      pg.beginPath();
+      for (var j = 0; j < pts.length; j++) {
+        var p = localToWorld(pts[j], ox, oy, R, cos, sin, fx, fy);
+        if (j === 0) pg.moveTo(p.x, p.y); else pg.lineTo(p.x, p.y);
+      }
+      pg.stroke();
+    }
+    // 裁到形状轮廓内（蜡笔/画笔描边可能略出界，避免颜色溢到图形外）
+    var mg = paintMaskScratchCtx;
+    mg.setTransform(1, 0, 0, 1, 0, 0);
+    mg.globalCompositeOperation = 'source-over';
+    mg.globalAlpha = 1;
+    mg.clearRect(0, 0, bw, bh);
+    mg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawShape(mg, it.shape, ox, oy, R, '#FFFFFF', true, it.strokeW || 0.06, it.rot || 0, 1, true, !!it.flipX, !!it.flipY);
+    pg.setTransform(1, 0, 0, 1, 0, 0);
+    pg.globalCompositeOperation = 'destination-in';
+    pg.globalAlpha = 1;
+    pg.drawImage(paintMaskScratch, 0, 0);
+    pg.globalCompositeOperation = 'source-over';
+    (targetCtx || ctx).drawImage(paintScratch, 0, 0, cssW, cssH);
+  }
+
+  function localToWorld(pt, ox, oy, R, cos, sin, fx, fy) {
+    var lx = fx * pt.u * R, ly = fy * pt.v * R;
+    return { x: ox + lx * cos - ly * sin, y: oy + lx * sin + ly * cos };
+  }
+
   function render() {
     layoutCanvas();
     ctx.clearRect(0, 0, cssW, cssH);
@@ -1618,6 +1733,7 @@
       var cm = findItem(cit.clipTo);
       if (cm && cm.clipMask) activeMasks[cm.id] = 1;
     }
+    var paintDpr = canvas.width / Math.max(1, cssW);
     for (var i = 0; i < arr.length; i++) {
       var it = arr[i];
       var cx = it.x * cssW, cy = it.y * cssH;
@@ -1633,6 +1749,7 @@
       }
       drawShape(ctx, it.shape, cx, cy, r, it.color, it.fill !== false, it.strokeW,
         it.rot || 0, it.alpha === undefined ? 1 : it.alpha, false, !!it.flipX, !!it.flipY);
+      if (it.paint && it.paint.length) drawItemPaint(it, ctx, canvas.width, canvas.height, paintDpr);
     }
 
     // 从形状面板拖拽到画布：显示半透明拖拽预览与落点圆圈
@@ -1879,6 +1996,9 @@
       fillSeg.classList.remove('disabled');
       strokeRow.classList.remove('disabled');
       strokeRow.hidden = true;
+      if (paintToolSeg) paintToolSeg.classList.add('disabled');
+      if (paintGroupTip) paintGroupTip.hidden = true;
+      if (paintClearBtn) paintClearBtn.classList.add('disabled');
       var idleShapes = shapesEl.querySelectorAll('.dshape');
       for (var ii = 0; ii < idleShapes.length; ii++) {
         if (idleShapes[ii].classList.contains('active')) {
@@ -1931,6 +2051,15 @@
     strokeRow.hidden = isFill;
     var sw = Math.round((sel.strokeW || 0.06) * 100);
     strokeRange.value = sw; strokeVal.textContent = sw;
+    // 涂色：成组/裁切过的图形形状复杂，暂不支持涂色
+    var paintOk = canPaintItem(sel);
+    if (paintToolSeg) {
+      paintToolSeg.classList.toggle('disabled', !paintOk);
+      var ptEls = paintToolSeg.querySelectorAll('.dtool-seg-b');
+      for (var pt = 0; pt < ptEls.length; pt++) ptEls[pt].classList.toggle('active', ptEls[pt].dataset.tool === paintTool);
+    }
+    if (paintGroupTip) paintGroupTip.hidden = paintOk;
+    if (paintClearBtn) paintClearBtn.classList.toggle('disabled', !paintOk || !(sel.paint && sel.paint.length));
   }
 
   // ---------- 命中测试 ----------
@@ -2001,7 +2130,14 @@
   function updateHint() {
     if (!hintEl) return;
     if (!multiMode) {
-      hintEl.textContent = hintDefault;
+      if (openPanel === 'paint') {
+        var paintSel = selId ? findItem(selId) : null;
+        hintEl.textContent = (paintSel && canPaintItem(paintSel))
+          ? '手指在形状内涂抹上色，橡皮可擦掉涂色'
+          : hintDefault;
+      } else {
+        hintEl.textContent = hintDefault;
+      }
       return;
     }
     if (anchorPickMode) {
@@ -2335,6 +2471,9 @@
       if (Array.isArray(src.cuts)) {
         cp.cuts = cloneCuts(src.cuts);
       }
+      if (Array.isArray(src.paint)) {
+        cp.paint = clonePaintStrokes(src.paint);
+      }
       cp.x = clamp01(cp.x + offX);
       cp.y = clamp01(cp.y + offY);
       pairs.push({ src: src, cp: cp });
@@ -2398,6 +2537,51 @@
       x: dx * Math.cos(a) - dy * Math.sin(a),
       y: dx * Math.sin(a) + dy * Math.cos(a)
     };
+  }
+
+  // 世界坐标 → 涂色笔画点（u, v：图形本地未翻转/未旋转坐标系下相对半径 R 的比例，
+  // 与 cuts 的 dx/dy 是同一套换算，笔画才能随图形一起移动/旋转/翻转/缩放）
+  function worldToPaintUV(it, px, py) {
+    var R = it.r * cssH;
+    if (!R) return { u: 0, v: 0 };
+    var loc = toLocal(it, px, py);
+    var fx = it.flipX ? -1 : 1, fy = it.flipY ? -1 : 1;
+    return { u: fx * loc.x / R, v: fy * loc.y / R };
+  }
+
+  function startPaintStroke(it, pointerId, px, py) {
+    pushUndo();
+    if (!Array.isArray(it.paint)) it.paint = [];
+    var cfg = PAINT_TOOLS[paintTool] || PAINT_TOOLS.pencil;
+    var stroke = {
+      tool: paintTool,
+      color: paintTool === 'eraser' ? '#000000' : paintColor.value,
+      alpha: cfg.alpha, w: cfg.w,
+      pts: [worldToPaintUV(it, px, py)]
+    };
+    it.paint.push(stroke);
+    if (it.paint.length > PAINT_MAX_STROKES) it.paint.shift();
+    paintActive = { id: it.id, pointerId: pointerId, stroke: stroke, lastX: px, lastY: py };
+    render();
+  }
+
+  function continuePaintStroke(px, py) {
+    if (!paintActive) return;
+    var it = findItem(paintActive.id);
+    if (!it) { paintActive = null; return; }
+    var dx = px - paintActive.lastX, dy = py - paintActive.lastY;
+    if (dx * dx + dy * dy < PAINT_MIN_DIST * PAINT_MIN_DIST) return;
+    var pts = paintActive.stroke.pts;
+    if (pts.length < PAINT_MAX_PTS) pts.push(worldToPaintUV(it, px, py));
+    paintActive.lastX = px; paintActive.lastY = py;
+    render();
+  }
+
+  function endPaintStroke() {
+    if (!paintActive) return;
+    paintActive = null;
+    saveDecor();
+    render();
   }
 
   // 当前选中对象的「操作框」：单个图案 → 它自己的框；一组 → 整组包围盒。
@@ -2508,6 +2692,7 @@
       // 双指捏合缩放 / 平移：取消正在进行的单指操作
       if (drag) endDrag(e, true);
       if (marquee) endMarquee(true);
+      if (paintActive) endPaintStroke();
       panDrag = null;
       pendingDeselect = false;
       suppressUntilAllUp = true;
@@ -2532,6 +2717,16 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       updateZoomUI();
       return;
+    }
+
+    // 涂色模式：编辑框打开着「涂色」面板时，手指在选中图形范围内按下即开始涂抹
+    if (openPanel === 'paint') {
+      var paintSel = selId ? findItem(selId) : null;
+      if (paintSel && canPaintItem(paintSel)) {
+        startPaintStroke(paintSel, e.pointerId, p.x, p.y);
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        return;
+      }
     }
 
     // 框选打组模式：手指滑动框选区域内所有形状；仅「设为锚点」时点选图案
@@ -2676,6 +2871,12 @@
       return;
     }
     if (pinch) return;
+    if (paintActive && paintActive.pointerId === e.pointerId) {
+      e.preventDefault();
+      var pp = canvasPos(e);
+      continuePaintStroke(pp.x, pp.y);
+      return;
+    }
     if (panDrag && panDrag.id === e.pointerId) {
       e.preventDefault();
       viewport.scrollLeft = panDrag.sl - (e.clientX - panDrag.x);
@@ -2837,6 +3038,7 @@
     if (ignoredPointers[e.pointerId]) { delete ignoredPointers[e.pointerId]; return; }
     if (e.pointerType === 'pen') penActive = false;
     if (Object.prototype.hasOwnProperty.call(activePointers, e.pointerId)) delete activePointers[e.pointerId];
+    if (paintActive && paintActive.pointerId === e.pointerId) { endPaintStroke(); return; }
     if (panDrag && panDrag.id === e.pointerId) {
       panDrag = null;
       updateZoomUI();
@@ -2874,6 +3076,7 @@
     if (ignoredPointers[e.pointerId]) { delete ignoredPointers[e.pointerId]; return; }
     if (e.pointerType === 'pen') penActive = false;
     if (Object.prototype.hasOwnProperty.call(activePointers, e.pointerId)) delete activePointers[e.pointerId];
+    if (paintActive && paintActive.pointerId === e.pointerId) { endPaintStroke(); return; }
     if (panDrag && panDrag.id === e.pointerId) {
       panDrag = null;
       updateZoomUI();
@@ -3058,6 +3261,41 @@
     }
   }
 
+  // 涂色颜色面板：与形状颜色共用同一套标准色 + 自定义色历史，
+  // 选中的只是「下一笔用什么颜色」，不直接改图形本身的 color 字段
+  function buildPaintColors() {
+    if (!paintColorsEl) return;
+    paintColorsEl.innerHTML = '';
+    var all = PALETTE.concat(customColors);
+    for (var i = 0; i < all.length; i++) {
+      (function (color, isCustom) {
+        var d = document.createElement('div');
+        d.className = 'dcolor' + (isCustom ? ' custom' : '');
+        d.dataset.color = color;
+        d.style.background = color;
+        d.setAttribute('role', 'button');
+        d.setAttribute('aria-label', '涂色颜色 ' + color);
+        if (isCustom) bindColorLongPress(d, color);
+        d.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          paintColor.value = color;
+          syncPaintColorActive();
+        });
+        paintColorsEl.appendChild(d);
+      })(all[i], i >= PALETTE.length);
+    }
+    syncPaintColorActive();
+  }
+
+  function syncPaintColorActive() {
+    if (!paintColorsEl) return;
+    var v = paintColor.value.toLowerCase();
+    var els = paintColorsEl.querySelectorAll('.dcolor');
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.toggle('active', els[i].dataset.color.toLowerCase() === v);
+    }
+  }
+
   // ---------- 自定义色长按删除 ----------
   var LONG_PRESS_MS = 600;
   var LONG_PRESS_MOVE = 12;      // 移动超过这个像素就取消长按（CSS 像素）
@@ -3068,6 +3306,7 @@
     customColors.splice(idx, 1);
     saveCustomColors();
     buildColors();
+    buildPaintColors();
     syncPanel();
     return true;
   }
@@ -3127,7 +3366,7 @@
     if (!grp.length) return;
     var c = customColor.value;
     for (var gi = 0; gi < grp.length; gi++) grp[gi].color = c;
-    if (addCustomColor(c)) buildColors();
+    if (addCustomColor(c)) { buildColors(); buildPaintColors(); }
     pendingCustomColor = null;
     saveDecor();
     render();
@@ -3164,6 +3403,36 @@
     render();
   });
 
+  // ---------- 涂色面板 ----------
+  if (paintToolSeg) {
+    paintToolSeg.addEventListener('pointerdown', function (e) {
+      var t = e.target.closest ? e.target.closest('.dtool-seg-b') : null;
+      if (!t || !t.dataset.tool || paintToolSeg.classList.contains('disabled')) return;
+      e.preventDefault();
+      paintTool = t.dataset.tool;
+      syncPanel();
+    });
+  }
+  if (paintColor) {
+    paintColor.addEventListener('input', syncPaintColorActive);
+    paintColor.addEventListener('change', function () {
+      if (addCustomColor(paintColor.value)) { buildColors(); buildPaintColors(); }
+    });
+  }
+  if (paintClearBtn) {
+    paintClearBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (paintClearBtn.classList.contains('disabled')) return;
+      var sel = selId ? findItem(selId) : null;
+      if (!sel || !sel.paint || !sel.paint.length) return;
+      paintActive = null;
+      pushUndo();
+      sel.paint = [];
+      saveDecor();
+      render();
+    });
+  }
+
   // ---------- 滑块手势隔离 ----------
   // 只阻止事件冒泡到外层（避免触发浏览器/系统的左右滑动切页手势），
   // 绝不调用 preventDefault()，否则原生 range 的拖动会被一并取消。
@@ -3195,6 +3464,7 @@
   // 直接删除当前选中（整组一起删）
   function deleteSelection() {
     if (!selId) return;
+    paintActive = null;
     pushUndo();
     var ids = {};
     var grp = selGroup();
@@ -3225,8 +3495,9 @@
     sheetTitle.textContent = PANEL_TITLES[name] || '编辑';
     sheet.classList.toggle('dsheet-group', name === 'group');
     sheet.hidden = false;
-    // 形状面板需要继续点画布（空白随机新增 / 点选图案编辑），打组需要框选，均不能显示会拦截点击的全屏遮罩
-    sheetMask.hidden = (name === 'group' || name === 'shape');
+    // 形状面板需要继续点画布（空白随机新增 / 点选图案编辑），打组需要框选，
+    // 涂色需要手指在画布上涂抹，均不能显示会拦截点击的全屏遮罩
+    sheetMask.hidden = (name === 'group' || name === 'shape' || name === 'paint');
     // 底部图标高亮（打组/解组是动作按钮，不参与面板高亮）
     var btns = toolsEl.querySelectorAll('.dtool');
     for (var i = 0; i < btns.length; i++) {
@@ -3237,6 +3508,7 @@
   }
 
   function closeSheet() {
+    if (paintActive) endPaintStroke();
     openPanel = null;
     sheet.hidden = true;
     sheet.classList.remove('dsheet-group');
@@ -3481,6 +3753,7 @@
     e.preventDefault();
     closeConfirm();
     if (!wallItems().length) return;
+    paintActive = null;
     pushUndo();
     decorData[curWall] = [];
     selId = null;
@@ -3623,6 +3896,7 @@
   buildShapes();
   dedupeCustomColors();
   buildColors();
+  buildPaintColors();
   syncWallButtons();
   updateUndoBtn();
   updateZoomUI();

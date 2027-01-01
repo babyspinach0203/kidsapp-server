@@ -231,9 +231,23 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 .daction svg{width:3vh;height:3vh;flex:0 0 auto}
 .daction:active{transform:scale(.94)}
 .daction.disabled{opacity:.38;pointer-events:none}
+.daction.danger{color:var(--danger);background:var(--danger-soft)}
 #saveShapeBtn{background:rgba(91,75,224,.13)}
 /* 成组图案禁用填充/描边切换、线宽和调整 */
 .dseg.disabled,.drow.disabled,.daction-grid.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
+
+/* 涂色工具：四选一分段控件（铅笔/画笔/蜡笔/橡皮） */
+.dtool-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7vw}
+.dtool-seg.disabled{opacity:.38;pointer-events:none;filter:grayscale(.25)}
+.dtool-seg-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3vh;
+  min-width:0;height:7.2vh;padding:0;border-radius:14px;
+  color:var(--ink);background:var(--soft);cursor:pointer;
+  font-size:clamp(10px,1.45vh,14px);font-weight:800;line-height:1;white-space:nowrap;
+  transition:transform .1s,background .1s}
+.dtool-seg-b svg{width:3vh;height:3vh;flex:0 0 auto}
+.dtool-seg-b:active{transform:scale(.94)}
+.dtool-seg-b.active{background:linear-gradient(135deg,var(--ink-2),var(--ink));color:#fff;
+  box-shadow:var(--shadow-ink)}
 
 /* 颜色 */
 /* 成组图案禁用改色，仅保留透明度调整 */
