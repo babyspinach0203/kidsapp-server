@@ -35,7 +35,8 @@
     pencil: { w: 0.035, alpha: 1 },
     brush: { w: 0.17, alpha: 0.4 },
     crayon: { w: 0.10, alpha: 0.92 },
-    eraser: { w: 0.22, alpha: 1 }
+    eraser: { w: 0.22, alpha: 1 },
+    fill: { w: 0, alpha: 1 }
   };
   // ---------- 轻量音效：新增/涂色/删除时的小反馈音，合成音色，不依赖音频文件 ----------
   var sfxCtx = null;
@@ -1710,6 +1711,15 @@
     pg.lineJoin = 'round';
     for (var i = 0; i < strokes.length; i++) {
       var s = strokes[i];
+      // 填充：不是沿路径画的笔触，直接把整块画布铺满颜色，稍后统一按形状轮廓裁剪
+      if (s.tool === 'fill') {
+        pg.setTransform(1, 0, 0, 1, 0, 0);
+        pg.globalCompositeOperation = 'source-over';
+        pg.fillStyle = hexToRgba(s.color, s.alpha);
+        pg.fillRect(0, 0, bw, bh);
+        pg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        continue;
+      }
       var pts = s.pts;
       if (!pts || pts.length < 1) continue;
       var isEraser = s.tool === 'eraser';
@@ -2613,6 +2623,18 @@
     return { u: fx * loc.x / R, v: fy * loc.y / R };
   }
 
+  // 填充：点一下就把整个图形铺满选中的颜色，盖在之前的涂色下面（已画的笔触仍留在上层）
+  function doFillPaint(it) {
+    pushUndo();
+    if (!Array.isArray(it.paint)) it.paint = [];
+    it.paint = it.paint.filter(function (s) { return s.tool !== 'fill'; });
+    it.paint.unshift({ tool: 'fill', color: paintColor.value, alpha: 1, pts: [] });
+    while (it.paint.length > PAINT_MAX_STROKES) it.paint.splice(1, 1);
+    saveDecor();
+    render();
+    sfxPaint();
+  }
+
   function startPaintStroke(it, pointerId, px, py) {
     pushUndo();
     if (!Array.isArray(it.paint)) it.paint = [];
@@ -2791,6 +2813,11 @@
     if (openPanel === 'paint') {
       var paintSel = selId ? findItem(selId) : null;
       if (paintSel && canPaintItem(paintSel)) {
+        // 填充是点一下就生效的桶装涂色，不需要像其他笔触那样拖动记录路径
+        if (paintTool === 'fill') {
+          doFillPaint(paintSel);
+          return;
+        }
         startPaintStroke(paintSel, e.pointerId, p.x, p.y);
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
         return;
