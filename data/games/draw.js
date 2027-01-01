@@ -96,7 +96,9 @@
   // 编辑框里的各面板（data-panel 与底部图标一一对应）
   var PANELS = {};
   (function () {
-    var els = sheetBody.querySelectorAll('.dpanel');
+    // 涂色面板已经搬到画布上的浮动小条（#paintBar）里，不再挂在编辑框下面，
+    // 所以这里要在整个文档里找 .dpanel，而不是只在编辑框内找
+    var els = document.querySelectorAll('.dpanel');
     for (var i = 0; i < els.length; i++) PANELS[els[i].dataset.panel] = els[i];
   })();
   var PANEL_TITLES = {
@@ -117,6 +119,8 @@
   var paintColorsEl = document.getElementById('paintColors');
   var paintGroupTip = document.getElementById('paintGroupTip');
   var paintClearBtn = document.getElementById('paintClearBtn');
+  var paintBar = document.getElementById('paintBar');
+  var paintBarClose = document.getElementById('paintBarClose');
   var fillSeg = document.getElementById('fillSeg');
   var strokeRow = document.getElementById('strokeRow');
   var strokeRange = document.getElementById('strokeRange');
@@ -2622,6 +2626,8 @@
     it.paint.push(stroke);
     if (it.paint.length > PAINT_MAX_STROKES) it.paint.shift();
     paintActive = { id: it.id, pointerId: pointerId, stroke: stroke, lastX: px, lastY: py };
+    // 手指正在画布上涂抹：把浮动小条挪开，尽量把整块画布让出来
+    if (paintBar) paintBar.classList.add('dpaintbar-drawing');
     render();
   }
 
@@ -2640,6 +2646,7 @@
   function endPaintStroke() {
     if (!paintActive) return;
     paintActive = null;
+    if (paintBar) paintBar.classList.remove('dpaintbar-drawing');
     saveDecor();
     sfxPaint();
     render();
@@ -3573,7 +3580,9 @@
     }
     sheetTitle.textContent = PANEL_TITLES[name] || '编辑';
     sheet.classList.toggle('dsheet-group', name === 'group');
-    sheet.hidden = false;
+    // 涂色用画布上的浮动小条，不用底部大编辑框（大编辑框会挡住大半个画布，没法涂色）
+    sheet.hidden = (name === 'paint') ? true : false;
+    if (paintBar) paintBar.hidden = (name !== 'paint');
     // 形状面板需要继续点画布（空白随机新增 / 点选图案编辑），打组需要框选，
     // 涂色需要手指在画布上涂抹，均不能显示会拦截点击的全屏遮罩
     sheetMask.hidden = (name === 'group' || name === 'shape' || name === 'paint');
@@ -3592,6 +3601,7 @@
     sheet.hidden = true;
     sheet.classList.remove('dsheet-group');
     sheetMask.hidden = true;
+    if (paintBar) { paintBar.hidden = true; paintBar.classList.remove('dpaintbar-drawing'); }
     var btns = toolsEl.querySelectorAll('.dtool');
     for (var i = 0; i < btns.length; i++) {
       if (btns[i].id === 'groupBtn' || btns[i].id === 'ungroupBtn' || btns[i].id === 'snapBtn') continue;
@@ -3758,6 +3768,9 @@
   }
   sheetMask.addEventListener('pointerdown', function (e) { e.preventDefault(); closeSheetAndMulti(); });
   sheetClose.addEventListener('pointerdown', function (e) { e.preventDefault(); closeSheetAndMulti(); });
+  if (paintBarClose) {
+    paintBarClose.addEventListener('pointerdown', function (e) { e.preventDefault(); closeSheetAndMulti(); });
+  }
   sheetDone.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     // 打组面板里点「完成」＝确认打组；其他面板只保存并关闭

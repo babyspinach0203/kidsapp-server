@@ -62,6 +62,28 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
   font-size:2vh;font-weight:700;color:var(--ink);background:rgba(255,255,255,.82);
   padding:.7vh 1.8vw;border-radius:999px;pointer-events:none;z-index:4}
 
+/* 涂色浮动小条：悬浮在画布下方一小块区域，不像编辑框那样挡住大半个画布，
+   涂色面板开着时顺带把下方提示气泡藏起来，避免两者挤在一起 */
+.dstage:has(#paintBar:not([hidden])) .dhint{display:none}
+.dpaintbar{position:absolute;left:50%;bottom:1.4vh;transform:translateX(-50%);
+  width:min(92%,560px);max-height:42vh;overflow-y:auto;overflow-x:hidden;
+  box-sizing:border-box;background:#fff;border-radius:22px;
+  padding:1vh 1.3vw 1.2vh;box-shadow:0 10px 28px rgba(60,60,120,.26);
+  z-index:8;touch-action:pan-y;overscroll-behavior:contain;
+  animation:dpaintbar-in .16s ease-out;
+  transition:transform .15s,opacity .15s}
+.dpaintbar[hidden]{display:none}
+@keyframes dpaintbar-in{from{transform:translate(-50%,10px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
+/* 手指正在画布上涂抹时，把浮条挪到几乎看不见的地方，尽量不挡视线 */
+.dpaintbar.dpaintbar-drawing{transform:translate(-50%,82%);opacity:.12;pointer-events:none}
+.dpaintbar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8vh}
+.dpaintbar-title{font-size:1.9vh;font-weight:800;color:var(--ink)}
+.dpaintbar-close{display:flex;align-items:center;justify-content:center;
+  width:4.2vh;height:4.2vh;border-radius:50%;color:#8a8aa8;background:#F3F5FC;
+  cursor:pointer;transition:transform .1s,background .1s;flex:0 0 auto}
+.dpaintbar-close svg{width:52%;height:52%}
+.dpaintbar-close:active{transform:scale(.92);background:#E8ECF8}
+
 /* 画布缩放控件（右上角） */
 .dzoom{position:absolute;top:1.2vh;right:1.2vw;z-index:6;display:flex;align-items:center;gap:.35vw;
   background:rgba(255,255,255,.92);border-radius:999px;padding:.45vh .5vw;
