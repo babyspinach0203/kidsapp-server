@@ -1595,141 +1595,163 @@
     }
     return { render: render };
   }
-  var clipMaskRenderer = null, clipMaskRendererKey = '';
-  function getClipMaskRenderer(bw, bh, scale) {
-    var key = bw + 'x' + bh + '@' + scale;
-    if (!clipMaskRenderer || clipMaskRendererKey !== key) {
-      clipMaskRenderer = createMaskSilhouetteRenderer(bw, bh, scale);
-      clipMaskRendererKey = key;
-    }
-    return clipMaskRenderer;
-  }
 
-  // 裁切渲染：内容画到离屏画布 A，裁切板轮廓（多段图形先合并）画到离屏画布 B，
-  // 再用一次 destination-out 从 A 中挖掉裁切板轮廓区域（被裁切图形只显示在裁切板轮廓外）
-  var clipScratch = null, clipScratchCtx = null;
+  // 裁切渲染：位图按图形自身的局部包围盒大小缓存，和图形在画布上的屏幕位置无关——
+  // 拖动只是把这张缓存位图平移到新位置贴一下，不需要跟着每帧把整棵挖空树（含嵌套裁切板）
+  // 重新合成一遍；只有形状/旋转/翻转/挖空这些真正变了才重算，纯移动位置完全免费，
+  // 不然裁切叠得越深、组里被裁切的图形越多，拖动时重算的开销就越大，弱一点的设备上会卡
+  var clipLocalScratch = null, clipLocalScratchCtx = null;
+  var clipLocalMaskScratch = null, clipLocalMaskScratchCtx = null;
+  // 供涂色裁剪（drawItemPaint）使用：整张画布大小、贴在世界坐标位置上的挖空蒙版
   var clipMaskScratch = null, clipMaskScratchCtx = null;
-  // 裁切结果按图形缓存：cuts 越叠越多（尤其嵌套裁切板）时，每帧都重新递归画一遍会越裁越卡，
-  // 图形本身没变化（位置/旋转/挖空列表都一样）就直接复用上次画好的位图，不用值变了才重画
   var clipRenderCache = new WeakMap();
+  // 图形（含描边、旋转）自身的局部包围盒，像素单位，未加上图形的屏幕位置——
+  // 用来决定局部缓存画布要开多大、图形中心落在这张画布里的哪个位置
+  function clipLocalBox(it) {
+    var rPx = it.r * cssH;
+    var b = shapeLocalBox(it);
+    var x0 = b[0] * rPx, x1 = b[2] * rPx, y0 = b[1] * rPx, y1 = b[3] * rPx;
+    var rot = it.rot || 0;
+    if (rot) {
+      var rad = rot * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+      var lx = (x0 + x1) / 2, ly = (y0 + y1) / 2;
+      var hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+      var ehw = Math.abs(hw * cos) + Math.abs(hh * sin);
+      var ehh = Math.abs(hw * sin) + Math.abs(hh * cos);
+      return { minX: lx - ehw, minY: ly - ehh, maxX: lx + ehw, maxY: ly + ehh };
+    }
+    return { minX: x0, minY: y0, maxX: x1, maxY: y1 };
+  }
   // 用最终展开的 masks（而不是 it.cuts）算 key：新旧两种裁切数据结构（cuts 数组 / 旧版
-  // clipTo+clipMask 两个图案）最终都会转换成同一份 masks 传进来，这样缓存对两种结构都准确
-  function clipCacheKey(it, masks, bw, bh) {
-    return bw + 'x' + bh + '|' + it.shape + '|' + it.color + '|' + (it.fill !== false) + '|' +
+  // clipTo+clipMask 两个图案）最终都会转换成同一份 masks 传进来，这样缓存对两种结构都准确；
+  // key 不含图形的屏幕位置（it.x / it.y），纯移动不应该让缓存失效
+  function clipCacheKey(it, masks, dpr, lw, lh) {
+    return dpr + '|' + lw + 'x' + lh + '|' + it.shape + '|' + it.color + '|' + (it.fill !== false) + '|' +
       it.strokeW + '|' + (it.alpha === undefined ? 1 : it.alpha) + '|' +
-      it.x + ',' + it.y + ',' + it.r + ',' + (it.rot || 0) + ',' + (!!it.flipX) + ',' + (!!it.flipY) + '|' +
+      it.r + ',' + (it.rot || 0) + ',' + (!!it.flipX) + ',' + (!!it.flipY) + '|' +
       JSON.stringify(masks);
   }
-  // masks：画布 CSS 像素坐标下的裁切板轮廓列表 [{ shape, x, y, r, rot, strokeW, cuts? }]
+  // masks：相对图形自身中心（局部坐标原点，不含屏幕位置）的裁切板轮廓列表
+  // [{ shape, x, y, r, rot, strokeW, cuts? }]，由 itemCutMasks / drawClippedShape 提供
   function drawShapeWithCutouts(it, masks, targetCtx) {
     if (!masks.length) return;
     var bw = canvas.width, bh = canvas.height;
-    if (!bw || !bh) return;
-    var cacheKey = clipCacheKey(it, masks, bw, bh);
+    if (!bw || !bh || !it.r) return;
+    var dpr = bw / Math.max(1, cssW);
+    var box = clipLocalBox(it);
+    var pad = 1.5;
+    var minX = box.minX - pad, minY = box.minY - pad, maxX = box.maxX + pad, maxY = box.maxY + pad;
+    var localWcss = Math.max(1, maxX - minX), localHcss = Math.max(1, maxY - minY);
+    var lw = Math.max(1, Math.ceil(localWcss * dpr)), lh = Math.max(1, Math.ceil(localHcss * dpr));
+    var originX = -minX, originY = -minY;
+    var cacheKey = clipCacheKey(it, masks, dpr, lw, lh);
     var cached = clipRenderCache.get(it);
-    if (cached && cached.key === cacheKey) {
-      (targetCtx || ctx).drawImage(cached.canvas, 0, 0, cssW, cssH);
-      // 涂色裁剪（drawItemPaint）紧接着会用共享的 clipMaskScratch 当挖空蒙版，
-      // 命中缓存时没有重新画过 clipMaskScratch，这里把缓存的蒙版位图同步回去，
-      // 不然涂色会裁到上一个图形（或上一帧）遗留的蒙版上
-      if (!clipMaskScratch) clipMaskScratch = document.createElement('canvas');
-      if (clipMaskScratch.width !== bw || clipMaskScratch.height !== bh) {
-        clipMaskScratch.width = bw;
-        clipMaskScratch.height = bh;
-        clipMaskScratchCtx = null;
+    var destX = it.x * cssW - originX, destY = it.y * cssH - originY;
+    if (!cached || cached.key !== cacheKey) {
+      if (!clipLocalScratch) clipLocalScratch = document.createElement('canvas');
+      if (!clipLocalMaskScratch) clipLocalMaskScratch = document.createElement('canvas');
+      if (clipLocalScratch.width !== lw || clipLocalScratch.height !== lh) {
+        clipLocalScratch.width = lw;
+        clipLocalScratch.height = lh;
+        clipLocalScratchCtx = null;
       }
-      if (!clipMaskScratchCtx) clipMaskScratchCtx = clipMaskScratch.getContext('2d');
-      clipMaskScratchCtx.setTransform(1, 0, 0, 1, 0, 0);
-      clipMaskScratchCtx.clearRect(0, 0, bw, bh);
-      clipMaskScratchCtx.drawImage(cached.maskCanvas, 0, 0);
-      return;
+      if (clipLocalMaskScratch.width !== lw || clipLocalMaskScratch.height !== lh) {
+        clipLocalMaskScratch.width = lw;
+        clipLocalMaskScratch.height = lh;
+        clipLocalMaskScratchCtx = null;
+      }
+      if (!clipLocalScratchCtx) clipLocalScratchCtx = clipLocalScratch.getContext('2d');
+      if (!clipLocalMaskScratchCtx) clipLocalMaskScratchCtx = clipLocalMaskScratch.getContext('2d');
+      var g = clipLocalScratchCtx;
+      var mg = clipLocalMaskScratchCtx;
+      // 裁切板轮廓（合并挖空区域；裁切板自身被裁切过的透明部分不参与裁切）
+      mg.setTransform(1, 0, 0, 1, 0, 0);
+      mg.globalCompositeOperation = 'source-over';
+      mg.globalAlpha = 1;
+      mg.clearRect(0, 0, lw, lh);
+      for (var mi = 0; mi < masks.length; mi++) {
+        var m = masks[mi];
+        if (m.cuts && m.cuts.length) {
+          // 嵌套裁切板只在真正重算时才创建渲染器（一次性、不跨帧复用），
+          // 避免不同图形局部画布尺寸不一时互相顶掉对方的缓存
+          var sil = createMaskSilhouetteRenderer(lw, lh, dpr).render(m, 0);
+          mg.setTransform(1, 0, 0, 1, 0, 0);
+          mg.globalCompositeOperation = 'source-over';
+          mg.globalAlpha = 1;
+          mg.drawImage(sil, Math.round(originX * dpr), Math.round(originY * dpr));
+        } else {
+          mg.setTransform(dpr, 0, 0, dpr, originX * dpr, originY * dpr);
+          mg.globalCompositeOperation = 'source-over';
+          mg.globalAlpha = 1;
+          drawShape(mg, m.shape, m.x, m.y, m.r, '#FFFFFF', true, m.strokeW || 0.06, m.rot || 0, 1, true,
+            !!m.flipX, !!m.flipY);
+        }
+      }
+      // 内容图形
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+      g.clearRect(0, 0, lw, lh);
+      g.setTransform(dpr, 0, 0, dpr, originX * dpr, originY * dpr);
+      drawShape(g, it.shape, 0, 0, it.r * cssH, it.color,
+        it.fill !== false, it.strokeW, it.rot || 0, it.alpha === undefined ? 1 : it.alpha,
+        false, !!it.flipX, !!it.flipY);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'destination-out';
+      g.drawImage(clipLocalMaskScratch, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      if (!cached) {
+        cached = { key: null, canvas: document.createElement('canvas'), maskCanvas: document.createElement('canvas') };
+        clipRenderCache.set(it, cached);
+      }
+      if (cached.canvas.width !== lw || cached.canvas.height !== lh) {
+        cached.canvas.width = lw;
+        cached.canvas.height = lh;
+        cached.maskCanvas.width = lw;
+        cached.maskCanvas.height = lh;
+      }
+      var cctx = cached.canvas.getContext('2d');
+      cctx.setTransform(1, 0, 0, 1, 0, 0);
+      cctx.clearRect(0, 0, lw, lh);
+      cctx.drawImage(clipLocalScratch, 0, 0);
+      var mctx = cached.maskCanvas.getContext('2d');
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.clearRect(0, 0, lw, lh);
+      mctx.drawImage(clipLocalMaskScratch, 0, 0);
+      cached.key = cacheKey;
     }
-    if (!clipScratch) clipScratch = document.createElement('canvas');
+    (targetCtx || ctx).drawImage(cached.canvas, destX, destY, localWcss, localHcss);
+    // 涂色裁剪（drawItemPaint）需要整张画布大小、贴在世界坐标位置上的挖空蒙版；
+    // 缓存命中时局部位图没有重新画，这里把它贴到当前世界坐标对应的位置，供涂色使用
     if (!clipMaskScratch) clipMaskScratch = document.createElement('canvas');
-    if (clipScratch.width !== bw || clipScratch.height !== bh) {
-      clipScratch.width = bw;
-      clipScratch.height = bh;
-      clipScratchCtx = null;
-    }
     if (clipMaskScratch.width !== bw || clipMaskScratch.height !== bh) {
       clipMaskScratch.width = bw;
       clipMaskScratch.height = bh;
       clipMaskScratchCtx = null;
     }
-    if (!clipScratchCtx) clipScratchCtx = clipScratch.getContext('2d');
     if (!clipMaskScratchCtx) clipMaskScratchCtx = clipMaskScratch.getContext('2d');
-    var dpr = bw / Math.max(1, cssW);
-    var g = clipScratchCtx;
-    var mg = clipMaskScratchCtx;
-    // 裁切板轮廓（合并挖空区域；裁切板自身被裁切过的透明部分不参与裁切）
-    mg.setTransform(1, 0, 0, 1, 0, 0);
-    mg.globalCompositeOperation = 'source-over';
-    mg.globalAlpha = 1;
-    mg.clearRect(0, 0, bw, bh);
-    for (var mi = 0; mi < masks.length; mi++) {
-      var m = masks[mi];
-      if (m.cuts && m.cuts.length) {
-        var sil = getClipMaskRenderer(bw, bh, dpr).render(m, 0);
-        mg.setTransform(1, 0, 0, 1, 0, 0);
-        mg.globalCompositeOperation = 'source-over';
-        mg.globalAlpha = 1;
-        mg.drawImage(sil, 0, 0);
-      } else {
-        mg.setTransform(dpr, 0, 0, dpr, 0, 0);
-        mg.globalCompositeOperation = 'source-over';
-        mg.globalAlpha = 1;
-        drawShape(mg, m.shape, m.x, m.y, m.r, '#FFFFFF', true, m.strokeW || 0.06, m.rot || 0, 1, true,
-          !!m.flipX, !!m.flipY);
-      }
-    }
-    // 内容图形
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
-    g.clearRect(0, 0, bw, bh);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawShape(g, it.shape, it.x * cssW, it.y * cssH, it.r * cssH, it.color,
-      it.fill !== false, it.strokeW, it.rot || 0, it.alpha === undefined ? 1 : it.alpha,
-      false, !!it.flipX, !!it.flipY);
-    g.globalCompositeOperation = 'destination-out';
-    g.drawImage(clipMaskScratch, 0, 0, cssW, cssH);
-    g.globalCompositeOperation = 'source-over';
-    (targetCtx || ctx).drawImage(clipScratch, 0, 0, cssW, cssH);
-    if (!cached) {
-      cached = { key: null, canvas: document.createElement('canvas'), maskCanvas: document.createElement('canvas') };
-      clipRenderCache.set(it, cached);
-    }
-    if (cached.canvas.width !== bw || cached.canvas.height !== bh) {
-      cached.canvas.width = bw;
-      cached.canvas.height = bh;
-      cached.maskCanvas.width = bw;
-      cached.maskCanvas.height = bh;
-    }
-    var cctx = cached.canvas.getContext('2d');
-    cctx.setTransform(1, 0, 0, 1, 0, 0);
-    cctx.clearRect(0, 0, bw, bh);
-    cctx.drawImage(clipScratch, 0, 0);
-    var mctx = cached.maskCanvas.getContext('2d');
-    mctx.setTransform(1, 0, 0, 1, 0, 0);
-    mctx.clearRect(0, 0, bw, bh);
-    mctx.drawImage(clipMaskScratch, 0, 0);
-    cached.key = cacheKey;
+    clipMaskScratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+    clipMaskScratchCtx.clearRect(0, 0, bw, bh);
+    clipMaskScratchCtx.drawImage(cached.maskCanvas, Math.round(destX * dpr), Math.round(destY * dpr));
   }
 
-  // 旧数据结构兼容：裁切板 / 被裁切图形是两个关联图案
+  // 旧数据结构兼容：裁切板 / 被裁切图形是两个关联图案（mask 位置换算成相对 it 自身中心的偏移，
+  // 这样只要两者一起移动——比如同组拖拽——偏移不变，缓存依然有效）
   function drawClippedShape(it, mask, targetCtx) {
     drawShapeWithCutouts(it, [{
-      shape: mask.shape, x: mask.x * cssW, y: mask.y * cssH, r: mask.r * cssH,
+      shape: mask.shape, x: (mask.x - it.x) * cssW, y: (mask.y - it.y) * cssH, r: mask.r * cssH,
       rot: mask.rot || 0, strokeW: mask.strokeW,
       flipX: !!mask.flipX, flipY: !!mask.flipY
     }], targetCtx);
   }
 
-  // 单个图形的裁切挖空：cut 存的是相对当前图形本地坐标的位置/大小/角度，随图形一起变换
+  // 单个图形的裁切挖空：cut 存的是相对当前图形本地坐标的位置/大小/角度，随图形一起变换。
+  // 这里用 ox=0,oy=0（图形自身中心）而不是世界坐标展开，这样 masks 只跟图形自身的
+  // 形状/旋转/翻转/挖空有关，和图形在画布上的位置无关，拖动时才能直接复用缓存位图
   function itemCutMasks(it) {
-    var R = it.r * cssH, ox = it.x * cssW, oy = it.y * cssH;
+    var R = it.r * cssH;
     var fx = it.flipX ? -1 : 1, fy = it.flipY ? -1 : 1;
-    return expandCuts(it.cuts || [], ox, oy, R, it.rot || 0, fx, fy);
+    return expandCuts(it.cuts || [], 0, 0, R, it.rot || 0, fx, fy);
   }
 
   // ---------- 涂色（铅笔 / 画笔 / 蜡笔 / 橡皮） ----------
