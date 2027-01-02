@@ -354,7 +354,10 @@
 
   function addCustomImageFile(file) {
     if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
-    if (customImages.length >= CUSTOM_IMAGES_MAX) return;
+    if (customImages.length >= CUSTOM_IMAGES_MAX) {
+      alert('最多保存 ' + CUSTOM_IMAGES_MAX + ' 张自定义图片，删除几张已保存的再试试');
+      return;
+    }
     var reader = new FileReader();
     reader.onload = function () {
       var srcImg = new Image();
@@ -1673,9 +1676,10 @@
   // ---------- 涂色（铅笔 / 画笔 / 蜡笔 / 橡皮） ----------
   // 涂色笔画存在图形本地坐标（u, v 是相对半径 R 的比例，随图形一起移动/旋转/翻转/缩放），
   // 橡皮本质是同一套笔画机制，只是用 destination-out 擦除而非叠色。
-  // 成组/裁切过的图形形状复杂多变（含挖空、嵌套裁切板），暂不支持涂色，解组后才能涂。
+  // 裁切过的图形形状复杂多变（含挖空、嵌套裁切板），暂不支持涂色；成组不影响涂色，
+  // 因为打组只是让多个图案一起移动/缩放/旋转，每个图案自己的涂色数据仍按自己的坐标系画。
   function canPaintItem(it) {
-    return !!(it && !it.gid && !(it.cuts && it.cuts.length) && !it.clipTo && !it.clipMask);
+    return !!(it && !(it.cuts && it.cuts.length) && !it.clipTo && !it.clipMask);
   }
 
   // 把涂色笔画画到离屏画布（仅含描边的笔触图层，不含底色图形），再整体叠加/擦除到目标图形上。
@@ -2107,7 +2111,7 @@
     strokeRow.hidden = isFill;
     var sw = Math.round((sel.strokeW || 0.06) * 100);
     strokeRange.value = sw; strokeVal.textContent = sw;
-    // 涂色：成组/裁切过的图形形状复杂，暂不支持涂色
+    // 涂色：裁切过的形状轮廓复杂，暂不支持涂色（成组不受影响）
     var paintOk = canPaintItem(sel);
     if (paintToolSeg) {
       paintToolSeg.classList.toggle('disabled', !paintOk);
