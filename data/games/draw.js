@@ -2717,7 +2717,9 @@
   function doFillPaint(it) {
     pushUndo();
     if (!Array.isArray(it.paint)) it.paint = [];
-    it.paint = it.paint.filter(function (s) { return s.tool !== 'fill'; });
+    // 重新填充视为换底色：旧的填充和旧的橡皮擦痕都一起清掉，
+    // 否则之前擦出的洞会一直透到新颜色下面、盖不住；手绘笔触仍保留在上层
+    it.paint = it.paint.filter(function (s) { return s.tool !== 'fill' && s.tool !== 'eraser'; });
     it.paint.unshift({ tool: 'fill', color: paintColor.value, alpha: 1, pts: [] });
     while (it.paint.length > PAINT_MAX_STROKES) it.paint.splice(1, 1);
     saveDecor();
