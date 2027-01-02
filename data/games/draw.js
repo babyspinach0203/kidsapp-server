@@ -1599,11 +1599,41 @@
   // 再用一次 destination-out 从 A 中挖掉裁切板轮廓区域（被裁切图形只显示在裁切板轮廓外）
   var clipScratch = null, clipScratchCtx = null;
   var clipMaskScratch = null, clipMaskScratchCtx = null;
+  // 裁切结果按图形缓存：cuts 越叠越多（尤其嵌套裁切板）时，每帧都重新递归画一遍会越裁越卡，
+  // 图形本身没变化（位置/旋转/挖空列表都一样）就直接复用上次画好的位图，不用值变了才重画
+  var clipRenderCache = new WeakMap();
+  // 用最终展开的 masks（而不是 it.cuts）算 key：新旧两种裁切数据结构（cuts 数组 / 旧版
+  // clipTo+clipMask 两个图案）最终都会转换成同一份 masks 传进来，这样缓存对两种结构都准确
+  function clipCacheKey(it, masks, bw, bh) {
+    return bw + 'x' + bh + '|' + it.shape + '|' + it.color + '|' + (it.fill !== false) + '|' +
+      it.strokeW + '|' + (it.alpha === undefined ? 1 : it.alpha) + '|' +
+      it.x + ',' + it.y + ',' + it.r + ',' + (it.rot || 0) + ',' + (!!it.flipX) + ',' + (!!it.flipY) + '|' +
+      JSON.stringify(masks);
+  }
   // masks：画布 CSS 像素坐标下的裁切板轮廓列表 [{ shape, x, y, r, rot, strokeW, cuts? }]
   function drawShapeWithCutouts(it, masks, targetCtx) {
     if (!masks.length) return;
     var bw = canvas.width, bh = canvas.height;
     if (!bw || !bh) return;
+    var cacheKey = clipCacheKey(it, masks, bw, bh);
+    var cached = clipRenderCache.get(it);
+    if (cached && cached.key === cacheKey) {
+      (targetCtx || ctx).drawImage(cached.canvas, 0, 0, cssW, cssH);
+      // 涂色裁剪（drawItemPaint）紧接着会用共享的 clipMaskScratch 当挖空蒙版，
+      // 命中缓存时没有重新画过 clipMaskScratch，这里把缓存的蒙版位图同步回去，
+      // 不然涂色会裁到上一个图形（或上一帧）遗留的蒙版上
+      if (!clipMaskScratch) clipMaskScratch = document.createElement('canvas');
+      if (clipMaskScratch.width !== bw || clipMaskScratch.height !== bh) {
+        clipMaskScratch.width = bw;
+        clipMaskScratch.height = bh;
+        clipMaskScratchCtx = null;
+      }
+      if (!clipMaskScratchCtx) clipMaskScratchCtx = clipMaskScratch.getContext('2d');
+      clipMaskScratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+      clipMaskScratchCtx.clearRect(0, 0, bw, bh);
+      clipMaskScratchCtx.drawImage(cached.maskCanvas, 0, 0);
+      return;
+    }
     if (!clipScratch) clipScratch = document.createElement('canvas');
     if (!clipMaskScratch) clipMaskScratch = document.createElement('canvas');
     if (clipScratch.width !== bw || clipScratch.height !== bh) {
@@ -1655,6 +1685,25 @@
     g.drawImage(clipMaskScratch, 0, 0, cssW, cssH);
     g.globalCompositeOperation = 'source-over';
     (targetCtx || ctx).drawImage(clipScratch, 0, 0, cssW, cssH);
+    if (!cached) {
+      cached = { key: null, canvas: document.createElement('canvas'), maskCanvas: document.createElement('canvas') };
+      clipRenderCache.set(it, cached);
+    }
+    if (cached.canvas.width !== bw || cached.canvas.height !== bh) {
+      cached.canvas.width = bw;
+      cached.canvas.height = bh;
+      cached.maskCanvas.width = bw;
+      cached.maskCanvas.height = bh;
+    }
+    var cctx = cached.canvas.getContext('2d');
+    cctx.setTransform(1, 0, 0, 1, 0, 0);
+    cctx.clearRect(0, 0, bw, bh);
+    cctx.drawImage(clipScratch, 0, 0);
+    var mctx = cached.maskCanvas.getContext('2d');
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, bw, bh);
+    mctx.drawImage(clipMaskScratch, 0, 0);
+    cached.key = cacheKey;
   }
 
   // 旧数据结构兼容：裁切板 / 被裁切图形是两个关联图案
@@ -3858,6 +3907,7 @@
     snapGuides = [];
     multiMode = false;
     multiIds = [];
+    drag = null; // 切墙后原拖拽指针还按着不松开的话，不能让它残留着等切回来时又悄悄继续拖
     marquee = null;
     anchorId = null;
     anchorPickMode = false;
