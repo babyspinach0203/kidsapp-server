@@ -696,8 +696,17 @@
   }
 
   // 形状的紧致本地包围盒（包含描边宽度、翻转与裁切影响）
+  // 按图形缓存：成组后每一帧（哪怕什么都没动）都要给组里每个成员重新算一遍紧致包围盒，
+  // 裁切过的图形还要走 rasterCutBox 先 JSON.stringify 整棵 cuts 树再查缓存——
+  // 图形本身没变时这步也该跳过，不然裁切+打组的东西一多，光算包围盒就先卡住了
+  var shapeBoxCache = new WeakMap();
   function shapeLocalBox(it) {
     var fx = it.flipX ? -1 : 1, fy = it.flipY ? -1 : 1;
+    var cuts = itemLocalCuts(it);
+    var sig = it.shape + '|' + (it.fill !== false) + '|' + (it.strokeW || 0) + '|' +
+      fx + ',' + fy + '|' + (cuts ? cuts.length : 0) + '|' + (it.r * cssH);
+    var cached = shapeBoxCache.get(it);
+    if (cached && cached.sig === sig && cached.cutsRef === cuts) return cached.box;
     var imgEntry = customImageEntry(it.shape);
     var base;
     if (imgEntry && imgEntry.w > 0 && imgEntry.h > 0) {
@@ -720,12 +729,13 @@
       if (fy === -1) { var t2 = -maxY; maxY = -minY; minY = t2; }
       base = [minX, minY, maxX, maxY];
     }
-    var cuts = itemLocalCuts(it);
+    var result = base;
     if (cuts && cuts.length) {
       var cutBox = rasterCutBox(it, cuts, fx, fy);
-      if (cutBox) return cutBox;
+      if (cutBox) result = cutBox;
     }
-    return base;
+    shapeBoxCache.set(it, { sig: sig, cutsRef: cuts, box: result });
+    return result;
   }
 
   // 一组图案的紧致包围盒（画布 CSS 像素）：{ cx, cy, halfW, halfH }
