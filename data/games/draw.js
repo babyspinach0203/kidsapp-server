@@ -29,7 +29,7 @@
   var STROKE_MIN = 0.01, STROKE_MAX = 0.20;
   var ROT_HANDLE_ARM = 40;   // 旋转手柄伸出选中框的长度（CSS 像素）
   var ROT_HANDLE_HIT = 24;   // 旋转手柄命中半径（CSS 像素，触摸友好）
-  var RESIZE_HANDLE_HIT = 18; // 缩放手柄命中半径（CSS 像素）
+  var RESIZE_HANDLE_HIT = 24; // 缩放手柄命中半径：缩放要拖拽，比旋转更难按住，命中区域不该比旋转小
   // 涂色工具：每种工具固定一种笔触效果（相对图形半径 R 的线宽/点径比例 + 透明度）
   var PAINT_TOOLS = {
     pencil: { w: 0.035, alpha: 1 },
@@ -1763,7 +1763,12 @@
       pg.drawImage(holesCanvas, 0, 0);
     }
     pg.globalCompositeOperation = 'source-over';
-    (targetCtx || ctx).drawImage(paintScratch, 0, 0, cssW, cssH);
+    // 涂色要跟着图形本身的透明度一起变淡，不然图形调淡了涂色还是死黑一块，看着很怪
+    var tctx = targetCtx || ctx;
+    tctx.save();
+    tctx.globalAlpha = it.alpha === undefined ? 1 : it.alpha;
+    tctx.drawImage(paintScratch, 0, 0, cssW, cssH);
+    tctx.restore();
   }
 
   function localToWorld(pt, ox, oy, R, cos, sin, fx, fy) {
@@ -3498,6 +3503,13 @@
     if (pendingCustomColor !== null) commitCustomColor();
   });
 
+  // 拖动滑杆时每次 input 都会连续触发，撤销快照只在按下的那一刻存一次，
+  // 不然拖一下滑杆撤销栈里全是同一次拖动的中间值，撤销键形同虚设
+  strokeRange.addEventListener('pointerdown', function () {
+    if (selIsGroup()) return;
+    if (!selGroup().length) return;
+    pushUndo();
+  });
   strokeRange.addEventListener('input', function () {
     if (selIsGroup()) return;
     var grp = selGroup();
@@ -3509,6 +3521,10 @@
     render();
   });
 
+  alphaRange.addEventListener('pointerdown', function () {
+    if (!selGroup().length) return;
+    pushUndo();
+  });
   alphaRange.addEventListener('input', function () {
     var grp = selGroup();
     if (!grp.length) return;

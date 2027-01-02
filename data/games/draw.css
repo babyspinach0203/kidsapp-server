@@ -79,7 +79,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;
 .dpaintbar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8vh}
 .dpaintbar-title{font-size:1.9vh;font-weight:800;color:var(--ink)}
 .dpaintbar-close{display:flex;align-items:center;justify-content:center;
-  width:4.2vh;height:4.2vh;border-radius:50%;color:#8a8aa8;background:#F3F5FC;
+  width:5.4vh;height:5.4vh;border-radius:50%;color:#8a8aa8;background:#F3F5FC;
   cursor:pointer;transition:transform .1s,background .1s;flex:0 0 auto}
 .dpaintbar-close svg{width:52%;height:52%}
 .dpaintbar-close:active{transform:scale(.92);background:#E8ECF8}
